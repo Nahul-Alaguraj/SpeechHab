@@ -1,0 +1,71 @@
+{
+  "languages": {
+    "hi-IN": {
+      "label": "Hindi",
+      "native": "हिन्दी",
+      "ui": {
+        "listen": "सुनिए",
+        "your_turn": "अब आप बोलिए",
+        "great": "बहुत बढ़िया!",
+        "try_again": "कोई बात नहीं, फिर से कोशिश करते हैं।",
+        "rest": "आज के लिए बहुत अच्छा। आराम कीजिए।"
+      },
+      "words": [
+        {"id": "hi-pani", "text": "पानी", "gloss": "water", "emoji": "💧", "level": 1, "focus": "n̪"},
+        {"id": "hi-ghar", "text": "घर", "gloss": "house", "emoji": "🏠", "level": 1, "focus": "gʰ"},
+        {"id": "hi-roti", "text": "रोटी", "gloss": "bread", "emoji": "🫓", "level": 1, "focus": "ʈ"},
+        {"id": "hi-chai", "text": "चाय", "gloss": "tea", "emoji": "🍵", "level": 1, "focus": "tʃ"},
+        {"id": "hi-phal", "text": "फल", "gloss": "fruit", "emoji": "🍎", "level": 2, "focus": "pʰ", "pair": "hi-pal", "contrast": "aspiration"},
+        {"id": "hi-pal", "text": "पल", "gloss": "a moment", "emoji": "⏱️", "level": 2, "focus": "p", "pair": "hi-phal", "contrast": "aspiration"},
+        {"id": "hi-teen", "text": "तीन", "gloss": "three", "emoji": "3️⃣", "level": 2, "focus": "t̪", "pair": "hi-teen-tin", "contrast": "dental vs retroflex"},
+        {"id": "hi-teen-tin", "text": "टीन", "gloss": "tin", "emoji": "🥫", "level": 2, "focus": "ʈ", "pair": "hi-teen", "contrast": "dental vs retroflex"},
+        {"id": "hi-daal", "text": "दाल", "gloss": "lentils", "emoji": "🍲", "level": 2, "focus": "d̪", "pair": "hi-daal-dd", "contrast": "dental vs retroflex"},
+        {"id": "hi-daal-dd", "text": "डाल", "gloss": "branch", "emoji": "🌿", "level": 2, "focus": "ɖ", "pair": "hi-daal", "contrast": "dental vs retroflex"},
+        {"id": "hi-kitab", "text": "किताब", "gloss": "book", "emoji": "📖", "level": 3, "focus": "t̪"},
+        {"id": "hi-khana", "text": "खाना", "gloss": "food", "emoji": "🍛", "level": 3, "focus": "kʰ"}
+      ]
+    },
+    "ta-IN": {
+      "label": "Tamil",
+      "native": "தமிழ்",
+      "ui": {
+        "listen": "கேளுங்கள்",
+        "your_turn": "இப்போது நீங்கள் சொல்லுங்கள்",
+        "great": "மிகவும் நன்று!",
+        "try_again": "பரவாயில்லை, மீண்டும் முயல்வோம்.",
+        "rest": "இன்றைக்கு நன்றாக செய்தீர்கள். ஓய்வெடுங்கள்."
+      },
+      "words": [
+        {"id": "ta-amma", "text": "அம்மா", "gloss": "mother", "emoji": "👩", "level": 1, "focus": "m"},
+        {"id": "ta-veedu", "text": "வீடு", "gloss": "house", "emoji": "🏠", "level": 1, "focus": "ʋ"},
+        {"id": "ta-naai", "text": "நாய்", "gloss": "dog", "emoji": "🐕", "level": 1, "focus": "n̪"},
+        {"id": "ta-poonai", "text": "பூனை", "gloss": "cat", "emoji": "🐈", "level": 1, "focus": "n"},
+        {"id": "ta-mazhai", "text": "மழை", "gloss": "rain", "emoji": "🌧️", "level": 2, "focus": "ɻ", "pair": "ta-malai", "contrast": "ழ vs ல"},
+        {"id": "ta-malai", "text": "மலை", "gloss": "mountain", "emoji": "⛰️", "level": 2, "focus": "l", "pair": "ta-mazhai", "contrast": "ழ vs ல"},
+        {"id": "ta-pazham", "text": "பழம்", "gloss": "fruit", "emoji": "🍌", "level": 2, "focus": "ɻ"},
+        {"id": "ta-thanneer", "text": "தண்ணீர்", "gloss": "water", "emoji": "💧", "level": 3, "focus": "ɳ"}
+      ]
+    },
+    "en-IN": {
+      "label": "English",
+      "native": "English",
+      "ui": {
+        "listen": "Listen",
+        "your_turn": "Now you say it",
+        "great": "Well done!",
+        "try_again": "No problem, let's try once more.",
+        "rest": "That's enough for today. Rest well."
+      },
+      "words": [
+        {"id": "en-water", "text": "water", "gloss": "water", "emoji": "💧", "level": 1, "phonemes": ["w", "ɔː", "t", "ə", "r"]},
+        {"id": "en-tree", "text": "tree", "gloss": "tree", "emoji": "🌳", "level": 1, "phonemes": ["t", "r", "iː"]},
+        {"id": "en-ship", "text": "ship", "gloss": "ship", "emoji": "🚢", "level": 2, "phonemes": ["ʃ", "i", "p"], "pair": "en-sheep", "contrast": "short vs long i"},
+        {"id": "en-sheep", "text": "sheep", "gloss": "sheep", "emoji": "🐑", "level": 2, "phonemes": ["ʃ", "iː", "p"], "pair": "en-ship", "contrast": "short vs long i"},
+        {"id": "en-very", "text": "very", "gloss": "very", "emoji": "⭐", "level": 2, "phonemes": ["ʋ", "e", "r", "i"], "pair": "en-wary", "contrast": "v vs w"},
+        {"id": "en-wary", "text": "wary", "gloss": "careful", "emoji": "👀", "level": 2, "phonemes": ["w", "e", "r", "i"], "pair": "en-very", "contrast": "v vs w"},
+        {"id": "en-three", "text": "three", "gloss": "three", "emoji": "3️⃣", "level": 3, "phonemes": ["θ", "r", "iː"]},
+        {"id": "en-thank", "text": "thank", "gloss": "thank", "emoji": "🙏", "level": 3, "phonemes": ["θ", "a", "ŋ", "k"]}
+      ]
+    }
+  }
+}

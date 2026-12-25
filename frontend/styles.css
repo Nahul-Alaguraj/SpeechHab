@@ -1,0 +1,59 @@
+:root{
+  --bg:#FCFCFA; --tint:#EEF4F3; --ink:#14282B; --body:#4A5B5E; --accent:#0B7A72;
+  --soft:#CFE8E5; --deep:#0E3B3A; --line:#D8E3E2; --warn:#8A4B00; --warn-bg:#FBEBD3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:480px;margin:0 auto;min-height:100vh;padding:0 20px env(safe-area-inset-bottom)}
+.screen{padding:24px 0 96px}
+[hidden]{display:none !important}
+.banner{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:14px}
+.top{margin-bottom:8px}
+.brand{margin:0;font-size:36px;letter-spacing:-.02em}
+.tag,.lead{margin:6px 0 0;color:var(--body);font-size:18px;line-height:1.4}
+h2{margin:0 0 12px;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.block{margin-top:28px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:12px 18px;font:inherit;font-size:17px;cursor:pointer;min-height:48px}
+.chip[aria-checked="true"]{border-color:var(--accent);background:var(--accent);color:#fff;font-weight:700}
+.switch-row{display:flex;gap:14px;align-items:center;font-size:18px}
+.switch-row input{width:26px;height:26px;accent-color:var(--accent)}
+.switch-row small{display:block;color:var(--body);font-size:14px}
+.card-btn{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;margin-bottom:12px;padding:18px 20px;border-radius:20px;border:2px solid var(--line);background:var(--tint);color:var(--ink);font:inherit;cursor:pointer;min-height:72px}
+.card-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.card-btn:disabled{opacity:.7;cursor:default}
+.card-title{font-size:20px;font-weight:700}
+.card-sub{font-size:15px;opacity:.9}
+.link{background:none;border:none;color:var(--accent);font:inherit;font-size:17px;font-weight:700;padding:12px 0;cursor:pointer;min-height:48px}
+.bottom-nav{margin-top:24px;text-align:center}
+.game-top{display:flex;justify-content:space-between;align-items:center}
+.step{color:var(--body);font-size:16px}
+.word-card{margin-top:16px;padding:32px 16px;border-radius:28px;background:var(--tint);text-align:center}
+.emoji{font-size:64px;line-height:1}
+.word{margin-top:12px;font-size:64px;font-weight:700;line-height:1.15;word-break:break-word}
+.gloss{margin-top:8px;color:var(--body);font-size:20px}
+.actions{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.btn{flex:1;min-width:140px;border:2px solid var(--accent);border-radius:999px;padding:16px 20px;font:inherit;font-size:19px;font-weight:700;cursor:pointer;min-height:56px}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.secondary{background:#fff;color:var(--accent)}
+.btn.ghost{background:#fff;color:var(--body);border-color:var(--line);font-weight:500;font-size:16px}
+.btn.recording{background:#fff;color:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+.btn:disabled{opacity:.5;cursor:default}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(11,122,114,.35)}50%{box-shadow:0 0 0 12px rgba(11,122,114,0)}}
+.feedback{margin-top:24px;padding:20px;border-radius:24px;border:2px solid var(--line);background:#fff}
+.fb-headline{margin:0 0 14px;font-size:22px;font-weight:700}
+.sounds{display:flex;flex-wrap:wrap;gap:10px}
+.sound{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:10px 12px;border-radius:16px;border:2px solid var(--line);background:var(--tint)}
+.sound .sym{font-size:26px;font-weight:700}
+.sound .tag2{font-size:14px;color:var(--body);margin-top:2px}
+.sound.ok{border-color:var(--accent)}
+.sound.bad{border-color:var(--warn);background:var(--warn-bg)}
+.sound.bad .tag2{color:var(--warn);font-weight:700}
+.fb-hint{margin:14px 0 0;font-size:18px;line-height:1.4;color:var(--body)}
+.chart{background:var(--tint);border-radius:20px;padding:12px}
+.chart svg{width:100%;height:auto;display:block}
+.chart .empty,.bars .empty{padding:16px;color:var(--body)}
+.bar-row{display:grid;grid-template-columns:56px 1fr 52px;align-items:center;gap:10px;margin-bottom:10px;font-size:17px}
+.bar-track{height:14px;border-radius:7px;background:var(--tint);overflow:hidden}
+.bar-fill{height:100%;background:var(--accent);border-radius:7px}
+.report{margin-top:14px;font-size:18px;line-height:1.5;color:var(--ink);white-space:pre-wrap}

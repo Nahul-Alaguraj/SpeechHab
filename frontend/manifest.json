@@ -1,0 +1,10 @@
+{
+  "name": "SpeechHab",
+  "short_name": "SpeechHab",
+  "description": "Short, calm speech practice in Hindi, Tamil and English.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCFCFA",
+  "theme_color": "#FCFCFA",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}
