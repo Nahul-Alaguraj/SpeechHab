@@ -1,3 +1,4 @@
+from backend import scoring
 from backend.phonemes import phonemize, register_english
 from backend.scoring import score_attempt
 
@@ -56,3 +57,19 @@ def test_punctuation_from_recognizer_is_ignored():
     assert score_attempt("घर", "घर।", "hi-IN")["perfect"]
     assert score_attempt("மழை", "மழை.", "ta-IN")["perfect"]
     assert score_attempt("three", "Three.", "en-IN")["perfect"]
+
+
+def test_unusable_recordings_are_flagged_not_scored_as_errors():
+    assert not score_attempt("फल", "", "hi-IN")["usable"]
+    assert not score_attempt("फल", "आज मौसम बहुत अच्छा है", "hi-IN")["usable"]
+    assert not score_attempt("three", "zebra", "en-IN")["usable"]
+    assert score_attempt("फल", "पल", "hi-IN")["usable"]
+
+
+def test_accepted_variant_is_not_an_error(monkeypatch):
+    monkeypatch.setitem(scoring._ACCEPTED, "hi-IN", {"pʰ": {"f"}})
+    assert score_attempt("फल", "फ़ल", "hi-IN")["perfect"]
+
+
+def test_nukta_letters_match_in_both_unicode_forms():
+    assert phonemize("पे\u095c", "hi-IN") == phonemize("पे\u0921\u093c", "hi-IN") == ["p", "eː", "ɽ"]

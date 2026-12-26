@@ -18,9 +18,9 @@
         {"id": "hi-phal", "text": "फल", "gloss": "fruit", "emoji": "🍎", "level": 1, "focus": "pʰ", "pair": "hi-pal", "contrast": "aspiration"},
         {"id": "hi-pal", "text": "पल", "gloss": "a moment", "emoji": "⏱️", "level": 2, "focus": "p", "pair": "hi-phal", "contrast": "aspiration"},
         {"id": "hi-teen", "text": "तीन", "gloss": "three", "emoji": "3️⃣", "level": 1, "focus": "t̪", "pair": "hi-teen-tin", "contrast": "dental vs retroflex"},
-        {"id": "hi-teen-tin", "text": "टीन", "gloss": "tin", "emoji": "🥫", "level": 2, "focus": "ʈ", "pair": "hi-teen", "contrast": "dental vs retroflex"},
+        {"id": "hi-teen-tin", "text": "टीन", "gloss": "tin", "emoji": "🥫", "level": 2, "focus": "ʈ", "pair": "hi-teen", "contrast": "dental vs retroflex", "practice": false},
         {"id": "hi-daal", "text": "दाल", "gloss": "lentils", "emoji": "🍲", "level": 1, "focus": "d̪", "pair": "hi-daal-dd", "contrast": "dental vs retroflex"},
-        {"id": "hi-daal-dd", "text": "डाल", "gloss": "branch", "emoji": "🌿", "level": 2, "focus": "ɖ", "pair": "hi-daal", "contrast": "dental vs retroflex"},
+        {"id": "hi-daal-dd", "text": "डाल", "gloss": "branch", "emoji": "🌿", "level": 2, "focus": "ɖ", "pair": "hi-daal", "contrast": "dental vs retroflex", "practice": false},
         {"id": "hi-kitab", "text": "किताब", "gloss": "book", "emoji": "📖", "level": 2, "focus": "k"},
         {"id": "hi-khana", "text": "खाना", "gloss": "food", "emoji": "🍛", "level": 1, "focus": "kʰ"},
         {"id": "hi-khidki", "text": "खिड़की", "gloss": "window", "emoji": "🪟", "level": 2, "focus": "kʰ"},
@@ -35,6 +35,7 @@
         {"id": "hi-tamatar", "text": "टमाटर", "gloss": "tomato", "emoji": "🍅", "level": 3, "focus": "ʈ"},
         {"id": "hi-topi", "text": "टोपी", "gloss": "cap", "emoji": "🧢", "level": 1, "focus": "ʈ"},
         {"id": "hi-dibba", "text": "डिब्बा", "gloss": "box", "emoji": "📦", "level": 2, "focus": "ɖ"},
+        {"id": "hi-damru", "text": "डमरू", "gloss": "small drum", "emoji": "🪘", "level": 2, "focus": "ɖ"},
         {"id": "hi-doctor", "text": "डॉक्टर", "gloss": "doctor", "emoji": "🧑‍⚕️", "level": 3, "focus": "ɖ"},
         {"id": "hi-tala", "text": "ताला", "gloss": "lock", "emoji": "🔒", "level": 1, "focus": "t̪"},
         {"id": "hi-tota", "text": "तोता", "gloss": "parrot", "emoji": "🦜", "level": 1, "focus": "t̪"},
@@ -64,12 +65,12 @@
       ],
       "patterns": [
         {"id": "aspiration", "label": "Puff of air", "example": "फल / पल", "rule": "aspirated", "sounds": ["kʰ", "gʰ", "tʃʰ", "dʒʰ", "ʈʰ", "ɖʰ", "t̪ʰ", "d̪ʰ", "pʰ", "bʰ"]},
-        {"id": "retroflex", "label": "Tongue curled back or on the teeth", "example": "डाल / दाल", "rule": "curled", "sounds": ["ʈ", "ɖ", "ʈʰ", "ɖʰ", "ɳ", "t̪", "d̪", "t̪ʰ", "d̪ʰ"]},
+        {"id": "retroflex", "label": "Tongue curled back or on the teeth", "example": "डाल / दाल", "uncertain": true, "rule": "curled", "sounds": ["ʈ", "ɖ", "ʈʰ", "ɖʰ", "ɳ", "t̪", "d̪", "t̪ʰ", "d̪ʰ"]},
         {"id": "voicing", "label": "Voice on or off", "example": "बाल / पाल", "rule": "voiced", "sounds": ["g", "dʒ", "ɖ", "d̪", "b", "gʰ", "bʰ", "k", "tʃ", "ʈ", "t̪", "p"]},
         {"id": "r_l", "label": "र and ल", "example": "रात / लात", "rule": "within", "sounds": ["r", "l"]},
         {"id": "sibilants", "label": "स and श", "example": "साल / शाल", "rule": "any", "sounds": ["s", "ʃ"]}
       ],
-      "checkin": ["hi-daal", "hi-phal", "hi-bas", "hi-roti", "hi-seb", "hi-bhalu", "hi-laal", "hi-gaay", "hi-sher", "hi-dibba", "hi-khana", "hi-raat", "hi-teen"],
+      "checkin": ["hi-dadi", "hi-phool", "hi-bas", "hi-topi", "hi-suraj", "hi-bhalu", "hi-ladka", "hi-gaay", "hi-sher", "hi-dibba", "hi-khana", "hi-raat", "hi-teen"],
       "accepted": {"pʰ": ["f"], "f": ["pʰ"], "z": ["dʒ"], "ɳ": ["n̪"], "q": ["k"], "x": ["kʰ"], "ɣ": ["g"]}
     },
     "ta-IN": {
@@ -119,7 +120,7 @@
         {"id": "en-thank", "text": "thank", "gloss": "thank", "emoji": "🙏", "level": 3, "phonemes": ["θ", "a", "ŋ", "k"]}
       ],
       "patterns": [
-        {"id": "v_w", "label": "v and w", "example": "very / wary", "rule": "within", "sounds": ["ʋ", "w"]},
+        {"id": "v_w", "label": "v and w", "example": "very / wary", "uncertain": true, "rule": "within", "sounds": ["ʋ", "w"]},
         {"id": "short_long_i", "label": "Short and long i", "example": "ship / sheep", "rule": "within", "sounds": ["i", "iː"]},
         {"id": "th", "label": "th", "example": "three / tree", "rule": "any", "sounds": ["θ"]}
       ],

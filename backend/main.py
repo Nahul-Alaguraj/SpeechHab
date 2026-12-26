@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -16,8 +16,9 @@ from pydantic import BaseModel
 # Must run before sarvam_client is imported: it reads settings at import time.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from . import profile as prof
 from . import sarvam_client as sarvam
-from .phonemes import register_english
+from .phonemes import letter_for, phonemize, register_english
 from .scoring import register_accepted
 from .scoring_backends import get_backend
 
@@ -38,6 +39,9 @@ for _lang, _cfg in CONTENT.items():
         WORDS[_w["id"]] = _w
         if _w.get("phonemes"):
             register_english(_w["text"], _w["phonemes"])
+        # Tags are worked out from the sound rules, so they cannot drift from the word list.
+        _w["sounds"] = phonemize(_w["text"], _lang)
+        _w["patterns"] = [_p["id"] for _p in _cfg.get("patterns", []) if set(_p["sounds"]) & set(_w["sounds"])]
 
 app = FastAPI(title="SpeechHab")
 
@@ -51,7 +55,30 @@ def db() -> sqlite3.Connection:
         accuracy REAL, perfect INTEGER, cue_level INTEGER, sounds TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS voices (
         user TEXT, lang TEXT, name TEXT, voice_id TEXT, ts REAL)""")
+    have = {r["name"] for r in con.execute("PRAGMA table_info(attempts)")}
+    for col, kind in (("session", "TEXT"), ("kind", "TEXT"), ("mock", "INTEGER")):
+        if col not in have:  # databases made before Day 2
+            con.execute(f"ALTER TABLE attempts ADD COLUMN {col} {kind}")
     return con
+
+
+def _day(ts: float) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(ts))
+
+
+def load_attempts(user: str, lang: str) -> list[dict]:
+    """Oldest first. Simulated attempts never mix with real ones."""
+    con = db()
+    rows = con.execute("SELECT * FROM attempts WHERE user=? AND lang=? AND COALESCE(mock, 0)=? ORDER BY ts",
+                       (user, lang, int(sarvam.is_mock()))).fetchall()
+    con.close()
+    return [{**dict(r), "sounds": json.loads(r["sounds"]), "session": r["session"] or _day(r["ts"])} for r in rows]
+
+
+def language(lang: str) -> dict:
+    if lang not in CONTENT:
+        raise HTTPException(404, "unknown language")
+    return CONTENT[lang]
 
 
 # ------------------------------------------------------------------ config / content
@@ -60,16 +87,15 @@ def config():
     return {
         "mock": sarvam.is_mock(),
         "tts_model": os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
-        "languages": [{"code": c, "label": v["label"], "native": v["native"], "ui": v["ui"]}
+        "languages": [{"code": c, "label": v["label"], "native": v["native"], "ui": v["ui"],
+                       "checkin": bool(v.get("checkin"))}
                       for c, v in CONTENT.items()],
     }
 
 
 @app.get("/api/words")
 def words(lang: str):
-    if lang not in CONTENT:
-        raise HTTPException(404, "unknown language")
-    return CONTENT[lang]["words"]
+    return language(lang)["words"]
 
 
 # ------------------------------------------------------------------ text to speech (cached)
@@ -94,17 +120,20 @@ def tts(req: TTSRequest):
 
 # ------------------------------------------------------------------ mock helpers
 _SWAPS = {
-    "hi": {"ट": "त", "त": "ट", "ख": "क", "फ": "प", "ड": "द", "द": "ड", "घ": "ग"},
-    "ta": {"ழ": "ல", "ல": "ழ", "ண": "ன", "ந": "ன", "ற": "ர"},
-    "en": {"th": "s", "v": "w", "w": "v", "ee": "i"},
+    "hi": {"ट": "त", "त": "ट", "ख": "क", "फ": "प", "भ": "ब", "ड": "द", "द": "ड", "घ": "ग", "ग": "क", "ब": "प",
+           "श": "स", "स": "श", "र": "ल", "ल": "र"},
+    "ta": {"ழ": "ல", "ல": "ழ", "ண": "ன", "ந": "ண", "ற": "ல"},
+    "en": {"three": "free", "thank": "tank", "very": "wary", "wary": "very", "ship": "sheep", "sheep": "ship"},
 }
 
 
-def _mutate(text: str, lang: str) -> str:
-    swaps = _SWAPS.get(lang.split("-")[0], {})
-    for a, b in swaps.items():
-        if a in text:
-            return text.replace(a, b, 1)
+def _mutate(word: dict, lang: str) -> str:
+    """A believable wrong attempt for demo mode: swap the word's focus sound if we can."""
+    text, swaps = word["text"], _SWAPS.get(lang.split("-")[0], {})
+    letters = sorted((a for a in swaps if a in text),
+                     key=lambda a: phonemize(a, lang)[:1] != [word.get("focus")])
+    if letters:
+        return text.replace(letters[0], swaps[letters[0]], 1)
     return text[:-1] if len(text) > 2 else text
 
 
@@ -116,13 +145,15 @@ async def attempt(
     user: str = Form("guest"),
     cue_level: int = Form(0),
     mock: str = Form("right"),
+    session: str = Form(""),
+    kind: str = Form("practice"),
     audio: UploadFile | None = File(None),
 ):
     word = WORDS.get(word_id)
     if not word or word["lang"] != lang:
         raise HTTPException(404, "unknown word")
     blob = await audio.read() if audio else b""
-    mock_transcript = word["text"] if mock == "right" else _mutate(word["text"], lang)
+    mock_transcript = word["text"] if mock == "right" else _mutate(word, lang)
     if not sarvam.is_mock() and not blob:
         raise HTTPException(400, "no audio received")
     try:
@@ -132,9 +163,10 @@ async def attempt(
     if not result["usable"]:
         return result  # bad data is never stored
     con = db()
-    con.execute("INSERT INTO attempts (user,lang,word_id,ts,accuracy,perfect,cue_level,sounds) VALUES (?,?,?,?,?,?,?,?)",
+    con.execute("INSERT INTO attempts (user,lang,word_id,ts,accuracy,perfect,cue_level,sounds,session,kind,mock) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (user, lang, word_id, time.time(), result["accuracy"], int(result["perfect"]), cue_level,
-                 json.dumps(result["sounds"], ensure_ascii=False)))
+                 json.dumps(result["sounds"], ensure_ascii=False), session or None, kind, int(result["mock"])))
     con.commit()
     con.close()
     return result
@@ -142,15 +174,12 @@ async def attempt(
 
 # ------------------------------------------------------------------ progress
 def _progress(user: str, lang: str) -> dict:
-    con = db()
-    rows = con.execute("SELECT * FROM attempts WHERE user=? AND lang=? ORDER BY ts", (user, lang)).fetchall()
-    con.close()
+    rows = load_attempts(user, lang)
     per_sound: dict[str, list[int]] = {}
     daily: dict[str, list[float]] = {}
     for r in rows:
-        day = time.strftime("%Y-%m-%d", time.localtime(r["ts"]))
-        daily.setdefault(day, []).append(r["accuracy"])
-        for s in json.loads(r["sounds"]):
+        daily.setdefault(_day(r["ts"]), []).append(r["accuracy"])
+        for s in r["sounds"]:
             if s["expected"]:
                 per_sound.setdefault(s["expected"], []).append(1 if s["status"] == "ok" else 0)
     return {
@@ -165,6 +194,42 @@ def _progress(user: str, lang: str) -> dict:
 @app.get("/api/progress")
 def progress(user: str = "guest", lang: str = "hi-IN"):
     return _progress(user, lang)
+
+
+# ------------------------------------------------------------------ check-in, profile, plan
+@app.get("/api/checkin/next")
+def checkin_next(lang: str, session: str, user: str = "guest", skip: str = ""):
+    cfg = language(lang)
+    if not cfg.get("checkin"):
+        raise HTTPException(404, "no check-in for this language yet")
+    done = [a for a in load_attempts(user, lang) if a["session"] == session]
+    skipped = [w for w in skip.split(",") if w]
+    word_id = prof.next_checkin_word(cfg["words"], cfg["checkin"], done, skipped)
+    return {"word": WORDS.get(word_id), "step": len(done) + len(skipped) + 1, "most": prof.MAX_CHECKIN}
+
+
+def _profile(user: str, lang: str) -> dict:
+    cfg = language(lang)
+    attempts = load_attempts(user, lang)
+    result = prof.build_profile(attempts, cfg.get("patterns", []))
+    for s in result["sounds"]:
+        s["letter"] = letter_for(s["sound"], lang)
+        s["heard_letter"] = letter_for(s["often_heard_as"], lang) if s["often_heard_as"] else None
+    result["checked_in"] = any(a["kind"] == "checkin" for a in attempts)
+    return result
+
+
+@app.get("/api/profile")
+def profile(lang: str, user: str = "guest"):
+    return _profile(user, lang)
+
+
+@app.get("/api/session")
+def session(lang: str, user: str = "guest", n: int = Query(4, ge=1, le=20)):
+    cfg = language(lang)
+    plan = prof.build_session(cfg["words"], _profile(user, lang), cfg.get("patterns", []), n)
+    plan["items"] = [{**WORDS[i["id"]], "kind": i["kind"], "pace": i["pace"]} for i in plan["items"]]
+    return plan
 
 
 # ------------------------------------------------------------------ caregiver report (Sarvam chat)

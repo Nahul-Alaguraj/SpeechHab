@@ -160,6 +160,13 @@ def phonemize(text: str, lang: str) -> list[str]:
     return english_phonemes(text)
 
 
+def letter_for(sound: str, lang: str) -> str:
+    """The letter people know for a sound (pʰ -> फ). Falls back to the sound symbol."""
+    code = lang.split("-")[0].lower()
+    tables = {"hi": (HI_CONS, HI_VOWELS), "ta": (TA_CONS, TA_VOWELS)}.get(code, ())
+    return next((k for t in tables for k, v in t.items() if v == sound), sound)
+
+
 # ---------------------------------------------------------------- features
 # (place, voiced, aspirated) for consonants we give feedback on.
 FEATURES: dict[str, tuple[str, bool, bool]] = {
