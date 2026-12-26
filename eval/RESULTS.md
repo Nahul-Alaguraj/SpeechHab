@@ -45,6 +45,22 @@ A clip can also be a bad rendering of the word, which counts against us here.
 - The audio model (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`, Apache-2.0) never output an aspirated or retroflex sound
   on these clips, and needs a 1.26 GB model file. It stays optional.
 
+## Does listening twice help?
+
+We also tried the same 72 clips with silence added around the word, with the `transcribe` mode of Saaras, and with a
+sound flagged only when two hearings agree (Dec 26).
+
+| Setup | Wrong sound caught | Correct sound flagged by mistake |
+|---|---|---|
+| **One hearing, verbatim (used in the app)** | 88% | 26% |
+| Verbatim with added silence | 88% | 25% |
+| Transcribe | 88% | 24% |
+| Transcribe with added silence | 86% | 25% |
+| Verbatim and transcribe must agree | 88% | 24% |
+
+The differences are one or two clips out of 72, so none of them is a real improvement. The same clips are misheard each
+time. We kept one hearing, because a second one doubles the cost of every attempt.
+
 ## Correct speech, whole word bank
 
 Every word said correctly by 3 computer voices, one try each (`scripts/check_words.py`, Dec 26). "Clear" means no sound at

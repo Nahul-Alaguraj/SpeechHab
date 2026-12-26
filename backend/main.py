@@ -26,7 +26,7 @@ from .content import CONTENT, DATA, ROOT, WORDS
 from .phonemes import letter_for, phonemize, sound_of, sound_tip
 from .scoring import mark_letters
 from .scoring_backends import get_backend
-from .storage import day_of, db, load_attempts, save_attempt
+from .storage import day_of, db, load_attempts, load_checkins, save_attempt, save_checkin
 
 CACHE = Path(os.getenv("SPEECHHAB_CACHE", DATA / "cache"))
 AUDIO = DATA / "audio"  # word recordings that Saaras has already checked (scripts/validate_pair_audio.py)
@@ -242,13 +242,15 @@ def progress(user: str = "guest", lang: str = "hi-IN"):
 
 # ------------------------------------------------------------------ check-in, profile, plan
 @app.get("/api/checkin/next")
-def checkin_next(lang: str, session: str, user: str = "guest", skip: str = ""):
+def checkin_next(lang: str, session: str = Query(min_length=1, max_length=64), user: str = "guest", skip: str = ""):
     cfg = language(lang)
     if not cfg.get("checkin"):
         raise HTTPException(404, "no check-in for this language yet")
     done = [a for a in attempts_of(user, lang) if a["session"] == session]
-    skipped = [w for w in skip.split(",") if w]
+    skipped = [w for w in dict.fromkeys(skip.split(",")) if w in WORDS]
     word_id = prof.next_checkin_word(cfg["words"], cfg["checkin"], done, skipped)
+    if user != sample.USER:  # remembered, so someone who stops to rest can carry on later
+        save_checkin(user, lang, session, sarvam.is_mock(), skipped, done=word_id is None)
     return {"word": WORDS.get(word_id), "step": len(done) + len(skipped) + 1, "most": prof.MAX_CHECKIN}
 
 
@@ -277,7 +279,8 @@ def _profile(user: str, lang: str) -> dict:
         s["letter"] = letter_for(s["sound"], lang)
         s["heard_letter"] = letter_for(s["often_heard_as"], lang) if s["often_heard_as"] else None
     result["chart"] = _chart(cfg, lang, result["sounds"])
-    result["checked_in"] = any(a["kind"] == "checkin" for a in attempts)
+    checkins = [] if user == sample.USER else load_checkins(user, lang, sarvam.is_mock())
+    result |= prof.checkin_state(attempts, checkins, time.time())
     result["focus"] = [p["label"] for p in prof.pick_targets(result, cfg["patterns"])[0]]
     result["sample"] = user == sample.USER
     return result
@@ -436,6 +439,7 @@ def delete_my_data(user: str):
     with db() as con:
         con.execute("DELETE FROM attempts WHERE user=?", (user,))
         con.execute("DELETE FROM summaries WHERE user=?", (user,))
+        con.execute("DELETE FROM checkins WHERE user=?", (user,))
     return {"ok": True}
 
 

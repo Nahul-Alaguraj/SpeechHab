@@ -39,16 +39,17 @@ screen("home", async () => {
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const checkin = !p.checked_in;
-  const tile = (ic, label, sub, target) => h("button.tile", { type: "button", onclick: () => go(target), disabled: !target },
+  const open = p.checkin_open; // stopped part-way: carry on instead of starting over
+  const tile = (ic, label, sub, target) => h("button.tile", { type: "button", onclick: () => go(target) },
     icon(ic), h("span.tile-title", {}, label), h("span.small", {}, sub));
   show([
     h("header.bar", {}, h("span.brand", {}, h("img", { src: "icon.svg", alt: "", width: 36, height: 36 }), "SpeechHab"),
       h("span.right", {}, helpButton(guide), h("button.link", { type: "button", onclick: settings }, icon("settings"), "Settings"))),
     h("h1", {}, hello),
-    h("p.lead", {}, checkin ? "Let us find out which sounds to practise." : p.focus.length ? `Today: ${p.focus.join(", ")}. About ${state.minutes} minutes.` : `Today: a relaxed mix. About ${state.minutes} minutes.`),
-    h("button.hero", { type: "button", onclick: () => go(checkin ? "checkin" : "practice") }, h("span.hero-icon", {}, icon(checkin ? "ear" : "mic")),
-      h("span", {}, h("span.hero-title", {}, checkin ? "Start check-in" : "Start today's session"),
-        h("span.hero-sub", {}, checkin ? "About 5 minutes. No right or wrong." : "Listen, say it, see each sound")), icon("next")),
+    h("p.lead", {}, checkin ? (open ? "Your check-in is waiting where you stopped." : "Let us find out which sounds to practise.") : p.focus.length ? `Today: ${p.focus.join(", ")}. About ${state.minutes} minutes.` : `Today: a relaxed mix. About ${state.minutes} minutes.`),
+    h("button.hero", { type: "button", onclick: () => (checkin ? go("checkin", open) : go("practice")) }, h("span.hero-icon", {}, icon(checkin ? "ear" : "mic")),
+      h("span", {}, h("span.hero-title", {}, checkin ? (open ? "Continue check-in" : "Start check-in") : "Start today's session"),
+        h("span.hero-sub", {}, checkin ? (open ? "Your answers so far are saved." : "About 5 minutes. No right or wrong.") : "Listen, say it, see each sound")), icon("next")),
     h("section.block", {}, h("h2", {}, "This week"), h("ol.week", {}, week.week.map((d) => h(`li${d.practised ? ".on" : ""}`, {},
       h("span", {}, new Date(d.day + "T00:00").toLocaleDateString("en-IN", { weekday: "short" })),
       h("span.dot", {}, d.practised ? icon("check") : ""), h("span.sr", {}, d.practised ? "practised" : "rest day")))),
@@ -56,8 +57,8 @@ screen("home", async () => {
     h("section.block", {}, h("h2", {}, "More"), h("div.tiles", {},
       langCfg().pairs && tile("ear", "Which Word?", "A listening game", "pairs"), tile("text", "Sentences", "With your sounds", "sentences"),
       tile("map", "My sounds", "Your sound map", "sounds"), tile("chart", "Progress", "And family summary", "progress"),
-      tile("heart", "Family voice", "Hear someone you love", "voice"), tile("wave", "Loud and Clear", "Coming soon", null))),
-    h("div.center", {}, checkin ? button("link", null, "Practise without a check-in", () => go("practice")) : button("link", "again", "Do the check-in again", () => go("checkin"))),
+      tile("heart", "Family voice", "Hear someone you love", "voice"))),
+    h("div.center", {}, checkin ? button("link", null, "Practise without a check-in", () => go("practice")) : button("link", "again", open ? "Finish the check-in" : "Do the check-in again", () => go("checkin", open))),
     h("p.center.small", {}, h("a", { href: "privacy.html" }, "Privacy")),
   ], "This is your page for today. The big button starts the next step. Settings has language, session length and text size.");
 });

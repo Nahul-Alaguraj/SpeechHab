@@ -45,8 +45,8 @@ screen("sounds", async ({ fresh } = {}) => {
 
 function cell(c) {
   const st = STATUS[c.status];
-  return h(`button.cell.${st.cls}`, { type: "button", onclick: () => detail(c), "aria-label": `${fmt(c.letter)}: ${st.word}, ${tries(c.n)}` },
-    native("span.sym", fmt(c.letter)), h("span.what", {}, icon(st.icon), st.word), h("span.n", {}, tries(c.n)));
+  return h(`button.cell.${st.cls}`, { type: "button", onclick: () => detail(c), "aria-label": `${fmt(c.letter)} ${st.word} ${tries(c.n)}` },
+    native("span.sym", fmt(c.letter)), " ", h("span.what", {}, icon(st.icon), st.word), " ", h("span.n", {}, tries(c.n)));
 }
 
 function detail(c) {

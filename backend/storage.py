@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS voices (user TEXT, lang TEXT, name TEXT, voice_id TEX
 CREATE TABLE IF NOT EXISTS summaries (user TEXT, lang TEXT, text TEXT, ts REAL, PRIMARY KEY (user, lang));
 CREATE TABLE IF NOT EXISTS sentences (id TEXT PRIMARY KEY, lang TEXT, sounds TEXT, body TEXT);
 CREATE TABLE IF NOT EXISTS usage (day TEXT, who TEXT, kind TEXT, n INTEGER, PRIMARY KEY (day, who, kind));
+CREATE TABLE IF NOT EXISTS checkins (
+    user TEXT, lang TEXT, session TEXT, mock INTEGER, skipped TEXT, done INTEGER, ts REAL,
+    PRIMARY KEY (user, lang, session, mock));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -61,6 +64,20 @@ def load_attempts(user: str, lang: str, mock: bool) -> list[dict]:
         rows = con.execute("SELECT * FROM attempts WHERE user=? AND lang=? AND COALESCE(mock, 0)=? ORDER BY ts",
                            (user, lang, int(mock))).fetchall()
     return [{**dict(r), "sounds": json.loads(r["sounds"]), "session": r["session"] or day_of(r["ts"])} for r in rows]
+
+
+def save_checkin(user: str, lang: str, session: str, mock: bool, skipped: list[str], done: bool) -> None:
+    with db() as con:
+        con.execute("INSERT OR REPLACE INTO checkins VALUES (?,?,?,?,?,?,?)",
+                    (user, lang, session, int(mock), ",".join(skipped), int(done), time.time()))
+
+
+def load_checkins(user: str, lang: str, mock: bool) -> list[dict]:
+    """Newest first."""
+    with db() as con:
+        rows = con.execute("SELECT session, skipped, done, ts FROM checkins WHERE user=? AND lang=? AND mock=? ORDER BY ts DESC",
+                           (user, lang, int(mock))).fetchall()
+    return [{**dict(r), "skipped": [w for w in r["skipped"].split(",") if w], "done": bool(r["done"])} for r in rows]
 
 
 def save_attempt(user: str, lang: str, word_id: str, result: dict, cue_level: int, session: str, kind: str) -> None:

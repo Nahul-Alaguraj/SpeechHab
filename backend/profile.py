@@ -17,6 +17,7 @@ STEP_BACK_BELOW = 0.40
 RECENT = 12          # tries per sound that count, so old results fade out
 MAX_CHECKIN = 20
 FOLLOW_UPS = 2
+RESUME_WITHIN = 7 * 86400  # an older half-finished check-in starts fresh, because speech changes
 
 
 # ---------------------------------------------------------------- patterns
@@ -138,6 +139,20 @@ def next_checkin_word(words: list[dict], probes: list[str], done: list[dict], sk
             if wid not in seen:
                 return wid
     return None
+
+
+def checkin_state(attempts: list[dict], checkins: list[dict], now: float) -> dict:
+    """Has a check-in been finished, and is there a half-finished one to carry on with?
+
+    `checkins` are newest first. Sessions from before check-ins were tracked count as finished.
+    """
+    tracked = {c["session"] for c in checkins}
+    answered = {a["session"] for a in attempts if a.get("kind") == "checkin"}
+    last = checkins[0] if checkins else None
+    can_resume = (last and not last["done"] and now - last["ts"] < RESUME_WITHIN
+                  and (last["session"] in answered or last["skipped"]))
+    return {"checked_in": any(c["done"] for c in checkins) or bool(answered - tracked),
+            "checkin_open": {"session": last["session"], "skipped": last["skipped"]} if can_resume else None}
 
 
 # ---------------------------------------------------------------- plan

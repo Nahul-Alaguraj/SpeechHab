@@ -37,8 +37,10 @@ screen("practice", async ({ sound } = {}) => {
   render();
 });
 
-screen("checkin", async () => {
-  game = { mode: "checkin", session: `checkin-${Date.now()}`, queue: [], at: 0, skipped: [], misses: 0,
+/** `resume` is a half-finished check-in from the server: same session, same skipped words. */
+screen("checkin", async (resume) => {
+  const { session = `checkin-${Date.now()}`, skipped = [] } = resume || {};
+  game = { mode: "checkin", session, queue: [], at: 0, skipped: [...skipped], misses: 0,
     note: langCfg().early ? `Say each word once. The ${langCfg().label} check-in is an early version and makes more mistakes.` : "Say each word once, the way you normally do." };
   await nextCheckinWord();
 });

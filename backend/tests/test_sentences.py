@@ -1,3 +1,4 @@
+import backend.content  # noqa: F401  (loads the English word sounds these rules look up)
 from backend import sentences as sent
 
 

@@ -1,4 +1,6 @@
 """The whole loop in demo mode, on a temporary database: check-in -> profile -> personalised session."""
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -36,6 +38,28 @@ def test_checkin_to_personalised_session(client):
 
     s = client.get("/api/session", params={"lang": "hi-IN", "user": "u", "n": 4}).json()
     assert s["personalised"] and "pʰ" in s["items"][0]["sounds"]
+
+
+def test_a_check_in_can_be_left_and_finished_later(client):
+    q = {"lang": "hi-IN", "user": "u"}
+    step = lambda skip="", session="c1": client.get("/api/checkin/next", params={**q, "session": session, "skip": skip}).json()
+    profile = lambda: client.get("/api/profile", params=q).json()
+    first = step()["word"]
+    assert not profile()["checked_in"] and profile()["checkin_open"] is None  # opened, but nothing said yet
+    attempt(client, first, "right")
+    skipped = step()["word"]["id"]
+    third = step(skipped)["word"]["id"]
+    now = profile()
+    assert not now["checked_in"] and now["checkin_open"] == {"session": "c1", "skipped": [skipped]}
+    resumed = step(skipped)
+    assert resumed["word"]["id"] == third and resumed["step"] == 3
+    while w := step(skipped)["word"]:
+        attempt(client, w, "right")
+    assert profile()["checked_in"] and profile()["checkin_open"] is None
+    step(session="c2")  # starting another one never takes the finished one away
+    assert profile()["checked_in"]
+    client.delete("/api/my-data", params={"user": "u"})
+    assert not profile()["checked_in"]
 
 
 def test_users_do_not_share_a_profile(client):
@@ -120,3 +144,11 @@ def test_delete_all_my_data(client):
     assert client.get("/api/progress", params={**q, "user": "u"}).json()["attempts"] == 0
     assert client.get("/api/family-voice", params={"user": "u"}).json() == []
     assert client.get("/api/progress", params={**q, "user": "other"}).json()["attempts"] == 1
+
+
+def test_offline_shell_lists_every_app_script(client):
+    """The service worker saves these on the first visit. One wrong path would stop it installing."""
+    shell = re.findall(r'"(/[^"]*)"', re.search(r"const SHELL = \[(.*?)\]", (main.ROOT / "frontend/sw.js").read_text("utf-8"))[1])
+    assert all(client.get(path).status_code == 200 for path in shell)
+    scripts = {f"/js/{p.name}" for p in (main.ROOT / "frontend/js").glob("*.js")} - {"/js/report.js"}
+    assert scripts <= set(shell)

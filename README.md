@@ -30,7 +30,7 @@ SpeechHab makes home practice **short** (3 to 10 minutes), **specific** (this le
 
 ## Try it in two minutes
 
-1. Choose a language and do the **check-in**: say 10 to 13 everyday words.
+1. Choose a language and do the **check-in**: say 10 to 20 everyday words. You can stop to rest and carry on later.
 2. Open **My sounds** and tap a letter to practise it.
 3. Open **Progress** and choose **Try with sample data** to see ten days of practice at once.
 
@@ -48,7 +48,7 @@ No API key? It still runs, in demo mode.
 | **Family voice** | Hear practice words in the voice of someone you know, with their consent. |
 | **For the family** | A plain-language summary in English, Hindi or Tamil, and a one-page report to print. |
 
-**Made to be easy to use:** large buttons, a voice guide, three text sizes, high contrast, icons that always have a label, and help on every app screen. You can skip or rest at any time.
+**Made to be easy to use:** large buttons, a voice guide, three text sizes, high contrast, icons that always have a label, and help on every app screen. An automated accessibility check (axe-core, WCAG 2.2 AA rules) finds no problems on the screens we tested, in the standard and high-contrast looks. You can skip or rest at any time.
 
 ## Built with Sarvam
 

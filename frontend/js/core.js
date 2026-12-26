@@ -103,7 +103,7 @@ const PATHS = {
   back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", stop: "M7 7h10v10H7Z", ear: "M8 20c3 2 5-1 5-3 0-3 5-4 5-9a6 6 0 0 0-12 0M10 9a2 2 0 0 1 4 0c0 2-2 2-2 4",
   map: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z", chart: "M4 20h16M6 16l4-5 3 3 5-7",
   heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z",
-  text: "M5 7h14M5 12h14M5 17h8", wave: "M5 10v4M9 7v10M13 4v16M17 8v8", again: "M5 12a7 7 0 1 0 2-5M7 3v4h4",
+  text: "M5 7h14M5 12h14M5 17h8", again: "M5 12a7 7 0 1 0 2-5M7 3v4h4",
   down: "M12 5v14M6 13l6 6 6-6", up: "M12 19V5M6 11l6-6 6 6", dots: "M6 12h.01M12 12h.01M18 12h.01", trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
 };
 /** Icons are decoration: a text label always sits next to them. */

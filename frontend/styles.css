@@ -87,7 +87,6 @@ input[type=text]{width:100%;min-height:var(--touch);padding:var(--s3) var(--s4);
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);padding:var(--s4);border:2px solid var(--line);border-radius:var(--r2);background:var(--card);text-align:left}
 .tile .icon{color:var(--accent);font-size:1.2rem}
 .tile-title{font-weight:700}
-.tile:disabled{background:none;border-style:dashed}
 .onboard{display:grid;gap:var(--s4);justify-items:start;margin-top:var(--s5)}
 .onboard .btn.primary{width:100%}
 

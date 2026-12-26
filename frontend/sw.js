@@ -1,7 +1,12 @@
 // Keeps the app and its checked word recordings for weak connections. Personal results are never cached.
-const CACHE = "speechhab-1";
+const CACHE = "speechhab-2";
+// Saved on the first visit, so losing the connection shows our own message and not a browser error.
+const SHELL = ["/", "/styles.css", "/icon.svg", "/js/main.js", "/js/core.js", "/js/audio.js", "/js/game.js", "/js/extras.js", "/js/results.js"];
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+});
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 

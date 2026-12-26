@@ -2,10 +2,17 @@
 import { ApiError, api, button, h, icon, langCfg, sendJSON, state } from "./core.js";
 
 const cache = new Map();
-let playing = null;
+// One player for everything: iPhones only allow sound without a tap on a player that a tap has already started.
+const player = new Audio();
+const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+document.addEventListener("click", () => { player.src = SILENCE; player.play().catch(() => {}); }, { capture: true, once: true });
+let turn = 0; // goes up on every play or stop, so a slow download cannot start talking over something newer
+let endTurn = () => {};
 
 export function stopSpeaking() {
-  if (playing) { playing.pause(); playing = null; }
+  turn += 1;
+  player.pause();
+  endTurn();
 }
 
 async function sourceFor(text, lang, word, ownVoice) {
@@ -21,14 +28,16 @@ async function sourceFor(text, lang, word, ownVoice) {
 /** Say something. `word` uses its checked recording, or the family voice when one is chosen. */
 export async function speak(text, lang = state.lang, { word = null, pace = 1 } = {}) {
   stopSpeaking();
+  const mine = turn;
   const url = await sourceFor(text, lang, word, word ? state.familyVoice : "");
-  const a = new Audio(url);
-  a.playbackRate = pace; // slower without a second paid recording; browsers keep the pitch
-  playing = a;
+  if (mine !== turn) return;
+  player.src = url;
+  player.playbackRate = pace; // slower without a second paid recording; browsers keep the pitch
   await new Promise((done) => {
-    a.onended = a.onerror = a.onpause = done;
-    setTimeout(done, 15000);
-    a.play().catch(done); // autoplay may be blocked until the first tap: the Listen button still works
+    const limit = setTimeout(done, 15000);
+    endTurn = () => { clearTimeout(limit); done(); };
+    player.onended = player.onerror = endTurn;
+    player.play().catch(endTurn); // sound may still be blocked: the Listen button always works
   });
 }
 export const speakWord = (word, pace) => speak(word.text, word.lang, { word, pace });

@@ -106,6 +106,14 @@ def test_checkin_never_repeats_and_stops_at_the_limit():
     assert len(asked) == pr.MAX_CHECKIN == len(set(asked))
 
 
+def test_checkin_state_for_old_and_stale_sessions():
+    said = [{"session": "old", "kind": "checkin"}]
+    assert pr.checkin_state(said, [], 0)["checked_in"]  # from before check-ins were tracked
+    half = [{"session": "old", "skipped": [], "done": False, "ts": 0}]
+    assert pr.checkin_state(said, half, 60) == {"checked_in": False, "checkin_open": {"session": "old", "skipped": []}}
+    assert pr.checkin_state(said, half, pr.RESUME_WITHIN + 1)["checkin_open"] is None
+
+
 def test_checkin_skips_words_and_still_ends():
     assert pr.next_checkin_word(WORDS, HI["checkin"], [], HI["checkin"]) is None
 
