@@ -18,7 +18,8 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from . import sarvam_client as sarvam
 from .phonemes import register_english
-from .scoring import score_attempt
+from .scoring import register_accepted
+from .scoring_backends import get_backend
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -29,6 +30,9 @@ CACHE.mkdir(parents=True, exist_ok=True)
 CONTENT = json.loads((DATA / "words.json").read_text(encoding="utf-8"))["languages"]
 WORDS: dict[str, dict] = {}
 for _lang, _cfg in CONTENT.items():
+    register_accepted(_lang, _cfg.get("accepted", {}))
+    for _text, _phones in _cfg.get("lexicon", {}).items():  # likely mishearings, so they can be scored
+        register_english(_text, _phones)
     for _w in _cfg["words"]:
         _w["lang"] = _lang
         WORDS[_w["id"]] = _w
@@ -122,12 +126,11 @@ async def attempt(
     if not sarvam.is_mock() and not blob:
         raise HTTPException(400, "no audio received")
     try:
-        stt = sarvam.speech_to_text(blob, audio.filename if audio else "", lang, mock_transcript)
+        result = get_backend().score(word["text"], blob, audio.filename if audio else "", lang, mock_transcript)
     except sarvam.SarvamError as e:
         raise HTTPException(502, str(e))
-    result = score_attempt(word["text"], stt["transcript"], lang)
-    result["transcript"] = stt["transcript"]
-    result["mock"] = stt["mock"]
+    if not result["usable"]:
+        return result  # bad data is never stored
     con = db()
     con.execute("INSERT INTO attempts (user,lang,word_id,ts,accuracy,perfect,cue_level,sounds) VALUES (?,?,?,?,?,?,?,?)",
                 (user, lang, word_id, time.time(), result["accuracy"], int(result["perfect"]), cue_level,

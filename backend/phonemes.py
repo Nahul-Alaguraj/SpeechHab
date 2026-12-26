@@ -25,6 +25,8 @@ HI_CONS = {
     # nukta forms (precomposed)
     "क़": "q", "ख़": "x", "ग़": "ɣ", "ज़": "z", "ड़": "ɽ", "ढ़": "ɽʰ", "फ़": "f",
 }
+# NFC text keeps nukta letters decomposed, so the keys must be too.
+HI_CONS = {unicodedata.normalize("NFC", k): v for k, v in HI_CONS.items()}
 HI_VOWELS = {  # independent vowels
     "अ": "a", "आ": "aː", "इ": "i", "ई": "iː", "उ": "u", "ऊ": "uː",
     "ऋ": "ri", "ए": "eː", "ऐ": "ɛː", "ओ": "oː", "औ": "ɔː", "ऑ": "ɔ",
@@ -103,10 +105,11 @@ def _g2p_abugida(text: str, cons: dict, vowels: dict, matras: dict, virama: str,
 def hindi_phonemes(text: str) -> list[str]:
     result: list[str] = []
     for word in text.split():
+        word = unicodedata.normalize("NFC", word)
         phones = _g2p_abugida(word, HI_CONS, HI_VOWELS, HI_MATRAS, HALANT_HI,
                               special={"ं": "ⁿ", "ँ": "ⁿ"})
         # drop final inherent "a" (schwa deletion at word end) when the word ends in a consonant letter
-        if phones and phones[-1] == "a" and word and word[-1] in HI_CONS and len(phones) > 2:
+        if phones and phones[-1] == "a" and word.rstrip(NUKTA)[-1:] in HI_CONS and len(phones) > 2:
             phones = phones[:-1]
         result.extend(phones)
     return result
@@ -132,6 +135,14 @@ def english_phonemes(text: str) -> list[str]:
             continue
         out.extend(_ENGLISH_LEXICON.get(word, list(word)))  # letter fallback
     return out
+
+
+def is_known_text(text: str, lang: str) -> bool:
+    """False for English words outside the lexicon: their sounds would only be a guess from letters."""
+    if lang.split("-")[0].lower() != "en":
+        return True
+    words = ["".join(c for c in w if c.isalpha()) for w in strip_punctuation(text).lower().split()]
+    return all(w in _ENGLISH_LEXICON for w in words if w)
 
 
 def strip_punctuation(text: str) -> str:

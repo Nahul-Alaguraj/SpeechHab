@@ -1,9 +1,10 @@
 """Sound-level scoring: align the expected phonemes against the heard phonemes."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, asdict
 
-from .phonemes import phonemize, describe_difference
+from .phonemes import describe_difference, is_known_text, phonemize
 
 
 @dataclass
@@ -15,7 +16,8 @@ class SoundResult:
     hint: str = ""
 
 
-def align(expected: list[str], heard: list[str]) -> list[tuple[str | None, str | None]]:
+def align(expected: list[str], heard: list[str],
+          same: Callable[[str, str], bool] = lambda e, h: e == h) -> list[tuple[str | None, str | None]]:
     """Levenshtein alignment. Returns a list of (expected, heard) pairs."""
     n, m = len(expected), len(heard)
     dp = [[0] * (m + 1) for _ in range(n + 1)]
@@ -25,12 +27,12 @@ def align(expected: list[str], heard: list[str]) -> list[tuple[str | None, str |
         dp[0][j] = j
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            cost = 0 if expected[i - 1] == heard[j - 1] else 1
+            cost = 0 if same(expected[i - 1], heard[j - 1]) else 1
             dp[i][j] = min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
     pairs: list[tuple[str | None, str | None]] = []
     i, j = n, m
     while i > 0 or j > 0:
-        if i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + (0 if expected[i - 1] == heard[j - 1] else 1):
+        if i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + (0 if same(expected[i - 1], heard[j - 1]) else 1):
             pairs.append((expected[i - 1], heard[j - 1]))
             i, j = i - 1, j - 1
         elif i > 0 and dp[i][j] == dp[i - 1][j] + 1:
@@ -43,15 +45,35 @@ def align(expected: list[str], heard: list[str]) -> list[tuple[str | None, str |
     return pairs
 
 
-def score_attempt(target_text: str, heard_text: str, lang: str) -> dict:
-    expected = phonemize(target_text, lang)
-    heard = phonemize(heard_text, lang)
-    pairs = align(expected, heard)
+# Regional pronunciations that are not errors: {language: {sound: {accepted sounds}}}. Filled from words.json.
+_ACCEPTED: dict[str, dict[str, set[str]]] = {}
+
+
+def register_accepted(lang: str, variants: dict[str, list[str]]) -> None:
+    _ACCEPTED[lang] = {sound: set(others) for sound, others in variants.items()}
+
+
+def _why_unusable(expected: list[str], heard: list[str]) -> str | None:
+    """Bad data must not label a sound as weak, so it is reported and never stored."""
+    if not heard:
+        return "nothing heard"
+    if len(heard) > 2 * len(expected) + 3:
+        return "more than one word heard"
+    return None
+
+
+def compare(expected: list[str], heard: list[str], lang: str,
+            same: Callable[[str, str], bool] | None = None) -> dict:
+    """Mark every expected sound as ok, swapped, missing, or note an extra one."""
+    accepted = _ACCEPTED.get(lang, {})
+
+    def matches(e: str, h: str) -> bool:
+        return e == h or h in accepted.get(e, ()) or bool(same and same(e, h))
+
     sounds: list[SoundResult] = []
-    idx = 0
     ok = 0
-    for e, h in pairs:
-        if e is not None and h is not None and e == h:
+    for idx, (e, h) in enumerate(align(expected, heard, matches)):
+        if e is not None and h is not None and matches(e, h):
             sounds.append(SoundResult(idx, e, h, "ok"))
             ok += 1
         elif e is not None and h is not None:
@@ -60,14 +82,23 @@ def score_attempt(target_text: str, heard_text: str, lang: str) -> dict:
             sounds.append(SoundResult(idx, e, None, "missing", "A sound was left out."))
         else:
             sounds.append(SoundResult(idx, None, h, "extra", "An extra sound was added."))
-        idx += 1
-    accuracy = round(ok / len(expected), 3) if expected else 0.0
     first_problem = next((s for s in sounds if s.status != "ok" and s.expected), None)
+    problem = _why_unusable(expected, heard)
     return {
         "expected": expected,
         "heard": heard,
-        "accuracy": accuracy,
-        "perfect": bool(expected) and ok == len(expected) and len(heard) == len(expected),
+        "accuracy": round(ok / len(expected), 3) if expected else 0.0,
+        "perfect": bool(expected) and ok == len(expected) == len(sounds),
         "sounds": [asdict(s) for s in sounds],
         "first_problem": asdict(first_problem) if first_problem else None,
+        "usable": problem is None,
+        "unusable_reason": problem,
     }
+
+
+def score_attempt(target_text: str, heard_text: str, lang: str) -> dict:
+    result = compare(phonemize(target_text, lang), phonemize(heard_text, lang), lang)
+    if result["usable"] and not is_known_text(heard_text, lang):
+        # We have no sounds for this word, so we cannot say which sound was off.
+        result["usable"], result["unusable_reason"] = False, "word not in our sound list"
+    return result

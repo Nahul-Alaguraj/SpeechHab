@@ -74,7 +74,8 @@ def _tone_wav(seconds: float = 0.6, freq: float = 440.0, rate: int = 22050) -> b
     return buf.getvalue()
 
 
-def text_to_speech(text: str, lang: str, pace: float = 1.0, voice_id: str | None = None) -> bytes:
+def text_to_speech(text: str, lang: str, pace: float = 1.0, voice_id: str | None = None,
+                   speaker: str | None = None, model: str | None = None) -> bytes:
     """Return WAV bytes. Uses a cloned family voice when voice_id is given."""
     if is_mock():
         return _tone_wav()
@@ -86,8 +87,8 @@ def text_to_speech(text: str, lang: str, pace: float = 1.0, voice_id: str | None
     payload = {
         "text": text,
         "language_code": lang,
-        "model": os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
-        "speaker": os.getenv("SARVAM_TTS_SPEAKER", "shubh"),
+        "model": model or os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
+        "speaker": speaker or os.getenv("SARVAM_TTS_SPEAKER", "shubh"),
         "pace": pace,
     }
     r = requests.post(f"{BASE}/text-to-speech", headers=_headers(), json=payload, timeout=TIMEOUT)

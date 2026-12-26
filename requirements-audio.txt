@@ -1,0 +1,5 @@
+-r requirements.txt
+# Only for the experimental audio-level scoring backend (SPEECHHAB_SCORING=audio)
+numpy>=1.26
+onnxruntime>=1.18
+av>=12

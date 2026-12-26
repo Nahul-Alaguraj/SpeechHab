@@ -6,3 +6,5 @@ data/cache/
 data/*.db
 .venv/
 CLAUDE.md
+eval/audio/
+models/

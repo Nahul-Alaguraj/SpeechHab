@@ -1,0 +1,16 @@
+{
+  "pairs": [
+    {"id": "hi-phal-pal", "lang": "hi-IN", "contrast": "aspiration", "words": ["फल", "पल"]},
+    {"id": "hi-khaal-kaal", "lang": "hi-IN", "contrast": "aspiration", "words": ["खाल", "काल"]},
+    {"id": "hi-ghol-gol", "lang": "hi-IN", "contrast": "aspiration", "words": ["घोल", "गोल"]},
+    {"id": "hi-teen-tiin", "lang": "hi-IN", "contrast": "retroflex vs dental", "words": ["तीन", "टीन"]},
+    {"id": "hi-daal-ddaal", "lang": "hi-IN", "contrast": "retroflex vs dental", "words": ["दाल", "डाल"]},
+    {"id": "hi-baal-paal", "lang": "hi-IN", "contrast": "voicing", "words": ["बाल", "पाल"]},
+    {"id": "hi-raat-laat", "lang": "hi-IN", "contrast": "r vs l", "words": ["रात", "लात"]},
+    {"id": "hi-saal-shaal", "lang": "hi-IN", "contrast": "sibilants", "words": ["साल", "शाल"]},
+    {"id": "ta-mazhai-malai", "lang": "ta-IN", "contrast": "ழ vs ல", "words": ["மழை", "மலை"]},
+    {"id": "ta-pazham-palam", "lang": "ta-IN", "contrast": "ழ vs ல", "words": ["பழம்", "பலம்"]},
+    {"id": "en-ship-sheep", "lang": "en-IN", "contrast": "short vs long i", "words": ["ship", "sheep"]},
+    {"id": "en-very-wary", "lang": "en-IN", "contrast": "v vs w", "words": ["very", "wary"]}
+  ]
+}
