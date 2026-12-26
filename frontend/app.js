@@ -2,14 +2,28 @@
 
 const $ = (id) => document.getElementById(id);
 const fmt = (sym) => (sym || "").replace(/ː/g, ":"); // length mark renders poorly in some fonts
+
+/** Each device gets its own random id, so people do not share one profile. */
+function deviceUser() {
+  let id = localStorage.getItem("sh_user");
+  if (!id) {
+    id = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("sh_user", id);
+  }
+  return id;
+}
+
 const state = {
   cfg: null,
   lang: localStorage.getItem("sh_lang") || "hi-IN",
   minutes: Number(localStorage.getItem("sh_minutes")) || 3,
   voiceFirst: localStorage.getItem("sh_voice") === "1",
-  user: localStorage.getItem("sh_user") || "guest",
+  user: deviceUser(),
   reportLang: "Hindi",
-  words: [],
+  mode: "practice", // or "checkin"
+  session: "",
+  skipped: [],
+  profile: null,
   queue: [],
   idx: 0,
   misses: 0,
@@ -67,7 +81,9 @@ async function speak(text, lang, pace = 1.0) {
   return new Promise((res) => { a.onended = res; a.onerror = res; setTimeout(res, 8000); });
 }
 
-function langUI() { return state.cfg.languages.find((l) => l.code === state.lang).ui; }
+function langCfg() { return state.cfg.languages.find((l) => l.code === state.lang); }
+function langUI() { return langCfg().ui; }
+function query(extra) { return new URLSearchParams({ user: state.user, lang: state.lang, ...extra }); }
 
 async function guide(textKey) {
   if (!state.voiceFirst) return;
@@ -83,7 +99,7 @@ async function startRecording() {
   const done = new Promise((res) => (rec.onstop = () => res(new Blob(chunks, { type: rec.mimeType }))));
   rec.start();
   state.recorder = { rec, done };
-  state.recTimeout = setTimeout(stopRecording, 8000); // keep clips short (Sarvam REST limit is 30 s)
+  state.recTimeout = setTimeout(() => $("btn-record").click(), 8000); // keep clips short (Sarvam REST limit is 30 s)
 }
 
 async function stopRecording() {
@@ -107,35 +123,79 @@ function renderHome() {
   $("voice-first").checked = state.voiceFirst;
   $("demo-banner").hidden = !state.cfg.mock;
   $("demo-actions").hidden = !state.cfg.mock;
+  renderPath();
+  loadProfile().then(renderPath).catch(() => {}); // the path still works without a profile
+}
+
+async function loadProfile() {
+  const lang = state.lang;
+  const p = await (await api("/api/profile?" + query())).json();
+  if (lang === state.lang) state.profile = { ...p, lang };
+}
+
+/** The check-in leads until it is done; after that, practice does. */
+function renderPath() {
+  const known = state.profile && state.profile.lang === state.lang;
+  const done = Boolean(known && state.profile.checked_in);
+  const lead = langCfg().checkin && !done;
+  $("start-checkin").hidden = !langCfg().checkin;
+  $("start-checkin").classList.toggle("primary", lead);
+  $("start-repeat").classList.toggle("primary", !lead);
+  $("checkin-sub").textContent = done ? "Do it again to refresh your plan" : "About 5 minutes. Finds which sounds to practise";
+  $("repeat-sub").textContent = done ? "Words picked for your sounds" : "Hear a word, say it, see each sound";
 }
 
 // ------------------------------------------------------------ session
-function buildQueue() {
-  const n = WORDS_PER_SESSION[state.minutes] || 4;
-  const sorted = [...state.words].sort((a, b) => a.level - b.level || Math.random() - 0.5);
-  return sorted.slice(0, n);
+function newSession(mode) {
+  state.mode = mode;
+  state.session = `${mode}-${Date.now()}`;
+  state.skipped = [];
+  state.results = [];
+  state.queue = [];
+  state.idx = 0;
 }
 
 async function startSession() {
-  state.words = await (await api(`/api/words?lang=${encodeURIComponent(state.lang)}`)).json();
-  state.queue = buildQueue();
-  state.idx = 0;
-  state.results = [];
+  newSession("practice");
+  const n = WORDS_PER_SESSION[state.minutes] || 4;
+  const plan = await (await api("/api/session?" + query({ n }))).json();
+  state.queue = plan.items;
+  $("game-note").textContent = plan.focus.length ? "Today: " + plan.focus.join(", ") : "";
   show("game");
   await loadWord();
 }
 
+async function startCheckin() {
+  newSession("checkin");
+  $("game-note").textContent = "Say each word once, the way you normally do.";
+  await nextCheckinWord();
+}
+
+/** The server picks each word from the answers so far. */
+async function nextCheckinWord() {
+  const r = await (await api("/api/checkin/next?" + query({ session: state.session, skip: state.skipped.join(",") }))).json();
+  if (!r.word) return openProfile();
+  state.queue = [r.word];
+  state.idx = 0;
+  show("game");
+  await loadWord();
+  $("step").textContent = `Word ${r.step}, up to ${r.most}`;
+}
+
 async function loadWord() {
-  const w = state.queue[state.idx];
+  const w = currentWord();
   state.misses = 0;
-  $("step").textContent = `${state.idx + 1} of ${state.queue.length}`;
+  if (state.mode === "practice") $("step").textContent = `${state.idx + 1} of ${state.queue.length}`;
   $("w-emoji").textContent = w.emoji;
   $("w-text").textContent = w.text;
   $("w-gloss").textContent = w.gloss;
   $("feedback").hidden = true;
   $("btn-record").disabled = false;
   await guide("listen");
-  await speak(w.text, state.lang).catch(() => {});
+  // Not awaited in the check-in, so the word counter is right while the word plays.
+  const spoken = speak(w.text, state.lang, w.pace || 1.0).catch(() => {});
+  if (state.mode === "checkin") return;
+  await spoken;
   await guide("your_turn");
 }
 
@@ -149,9 +209,32 @@ async function submitAttempt(blob, mock) {
   fd.append("user", state.user);
   fd.append("cue_level", String(state.misses));
   fd.append("mock", mock || "right");
+  fd.append("session", state.session);
+  fd.append("kind", state.mode);
   if (blob) fd.append("audio", blob, "attempt." + (blob.type.includes("mp4") ? "mp4" : "webm"));
   const res = await (await api("/api/attempt", { method: "POST", body: fd })).json();
+  if (!res.usable) return showNotHeard();
+  if (state.mode === "checkin") return showCheckinThanks();
   showFeedback(res);
+}
+
+function feedbackPanel(headline, hint, canRetry) {
+  $("fb-headline").textContent = headline;
+  $("fb-hint").textContent = hint;
+  $("fb-sounds").textContent = "";
+  $("btn-again").hidden = !canRetry;
+  $("feedback").hidden = false;
+}
+
+/** Noise, silence or another word: ask again, and never count it as a mistake. */
+function showNotHeard() {
+  feedbackPanel("We could not hear that clearly.", "This does not count. Move a little closer and try again, or go to the next word.", true);
+}
+
+/** The check-in never says right or wrong: it is not a test to pass. */
+function showCheckinThanks() {
+  $("btn-record").disabled = true;
+  feedbackPanel("Thank you.", "", false);
 }
 
 function soundChip(s) {
@@ -205,9 +288,21 @@ async function showFeedback(res) {
 }
 
 async function nextWord() {
+  if (state.mode === "checkin") {
+    if (!$("btn-again").hidden) state.skipped.push(currentWord().id); // moved on without a usable try
+    return nextCheckinWord();
+  }
   if (state.idx + 1 >= state.queue.length) return finishSession();
   state.idx += 1;
   await loadWord();
+}
+
+/** Run an action from a button, and say so if it fails. */
+function guarded(action) {
+  return () => action().catch((e) => {
+    show("game");
+    feedbackPanel("Something went wrong.", String(e.message || e), false);
+  });
 }
 
 function finishSession() {
@@ -216,6 +311,69 @@ function finishSession() {
   $("done-text").textContent = `${good} of ${done} words clear today. Every session counts. Rest days never break your progress.`;
   show("done");
   guide("rest");
+}
+
+// ------------------------------------------------------------ profile
+const STATUS = {
+  step_back: { text: "▼ Needs work, starting easier", weak: true },
+  needs_work: { text: "▼ Needs work", weak: true },
+  improving: { text: "▲ Going well, keep practising" },
+  clear: { text: "✓ Clear in your last two sessions" },
+  unknown: { text: "… Not enough tries yet" },
+};
+const ADVICE = {
+  very_low: "Many sounds were hard to recognise. This may be the recording, but it is worth talking to a speech therapist.",
+  sudden_drop: "Your last session was much lower than usual. If your speech has changed suddenly, please contact a doctor or speech therapist soon.",
+};
+
+async function openProfile() {
+  await loadProfile();
+  const p = state.profile;
+  $("profile-advice").hidden = !p.advice;
+  $("profile-advice").textContent = ADVICE[p.advice] || "";
+  const box = $("profile-patterns");
+  box.textContent = "";
+  for (const x of p.patterns) {
+    if (!x.n) continue;
+    box.appendChild(barItem(x.label, x.example, x, x.uncertain ? "We cannot hear this difference reliably yet, so treat it as a rough guess." : ""));
+  }
+  const sounds = $("profile-sounds");
+  sounds.textContent = "";
+  for (const x of p.sounds.filter((q) => q.n >= 3).slice(0, 6)) {
+    const heard = x.heard_letter && STATUS[x.status].weak ? `Often heard as ${fmt(x.heard_letter)}.` : "";
+    sounds.appendChild(barItem(fmt(x.letter), `${x.n} tries`, x, heard));
+  }
+  if (!box.children.length) box.innerHTML = '<p class="empty">Nothing here yet. Do the check-in or a practice session first.</p>';
+  if (!sounds.children.length) sounds.innerHTML = '<p class="empty">Each sound appears after 3 tries.</p>';
+  show("profile");
+}
+
+function barItem(label, detail, x, note) {
+  const item = document.createElement("div");
+  item.className = "bar-item";
+  const name = document.createElement("p");
+  name.className = "bar-label";
+  const small = document.createElement("small");
+  small.textContent = "  " + detail;
+  name.append(label, small);
+  const row = barRow(x.accuracy);
+  row.classList.add("wide");
+  const st = document.createElement("p");
+  st.className = "status" + (STATUS[x.status].weak && !x.uncertain ? " weak" : "");
+  st.textContent = STATUS[x.status].text + (note ? ". " + note : "");
+  item.append(name, row, st);
+  return item;
+}
+
+function barRow(accuracy) {
+  const row = document.createElement("div");
+  row.className = "bar-row";
+  const track = document.createElement("div"); track.className = "bar-track";
+  const fill = document.createElement("div"); fill.className = "bar-fill"; fill.style.width = Math.round(accuracy * 100) + "%";
+  track.appendChild(fill);
+  const pct = document.createElement("span"); pct.textContent = Math.round(accuracy * 100) + "%";
+  row.append(track, pct);
+  return row;
 }
 
 // ------------------------------------------------------------ progress
@@ -272,14 +430,9 @@ function renderSounds(sounds) {
   el.textContent = "";
   if (!sounds.length) { el.innerHTML = '<p class="empty">Sound-by-sound accuracy appears after a few attempts.</p>'; return; }
   for (const s of sounds.slice(0, 6)) {
-    const row = document.createElement("div");
-    row.className = "bar-row";
+    const row = barRow(s.accuracy);
     const sym = document.createElement("span"); sym.textContent = fmt(s.sound); sym.style.fontWeight = "700";
-    const track = document.createElement("div"); track.className = "bar-track";
-    const fill = document.createElement("div"); fill.className = "bar-fill"; fill.style.width = Math.round(s.accuracy * 100) + "%";
-    track.appendChild(fill);
-    const pct = document.createElement("span"); pct.textContent = Math.round(s.accuracy * 100) + "%";
-    row.append(sym, track, pct);
+    row.prepend(sym);
     el.appendChild(row);
   }
 }
@@ -291,17 +444,21 @@ async function init() {
   show("home");
 
   $("voice-first").onchange = (e) => { state.voiceFirst = e.target.checked; localStorage.setItem("sh_voice", e.target.checked ? "1" : "0"); };
-  $("start-repeat").onclick = startSession;
-  $("rest").onclick = () => show("home");
+  $("start-repeat").onclick = guarded(startSession);
+  $("start-checkin").onclick = guarded(startCheckin);
+  $("open-profile").onclick = guarded(openProfile);
+  $("profile-start").onclick = guarded(startSession);
+  $("profile-back").onclick = () => { renderHome(); show("home"); };
+  $("rest").onclick = () => { renderHome(); show("home"); };
   $("done-home").onclick = () => { renderHome(); show("home"); };
   $("done-progress").onclick = openProgress;
   $("open-progress").onclick = openProgress;
   $("progress-back").onclick = () => { renderHome(); show("home"); };
   $("btn-listen").onclick = () => speak(currentWord().text, state.lang).catch(() => {});
-  $("btn-next").onclick = nextWord;
+  $("btn-next").onclick = guarded(nextWord);
   $("btn-again").onclick = () => { $("feedback").hidden = true; };
-  $("sim-right").onclick = () => submitAttempt(null, "right");
-  $("sim-wrong").onclick = () => submitAttempt(null, "wrong");
+  $("sim-right").onclick = guarded(() => submitAttempt(null, "right"));
+  $("sim-wrong").onclick = guarded(() => submitAttempt(null, "wrong"));
 
   $("btn-record").onclick = async () => {
     const btn = $("btn-record");
@@ -315,17 +472,16 @@ async function init() {
         const blob = await stopRecording();
         btn.textContent = "Say it";
         btn.classList.remove("recording");
+        btn.disabled = false; // the check-in turns it off again after a usable try
         await submitAttempt(blob);
-        btn.disabled = false;
       }
     } catch (e) {
       btn.disabled = false;
       btn.textContent = "Say it";
       btn.classList.remove("recording");
-      $("fb-headline").textContent = "We could not use the microphone.";
-      $("fb-hint").textContent = String(e.message || e);
-      $("fb-sounds").textContent = "";
-      $("feedback").hidden = false;
+      const mic = !navigator.mediaDevices || e instanceof DOMException;
+      feedbackPanel(mic ? "We could not use the microphone." : "Something went wrong.",
+        navigator.mediaDevices ? String(e.message || e) : "The microphone needs a secure (https) link, or localhost.", true);
     }
   };
 

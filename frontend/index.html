@@ -41,9 +41,13 @@
 
     <section class="block">
       <h2>Today’s path</h2>
+      <button class="card-btn" id="start-checkin" hidden>
+        <span class="card-title">Check-in</span>
+        <span class="card-sub" id="checkin-sub"></span>
+      </button>
       <button class="card-btn primary" id="start-repeat">
         <span class="card-title">Listen and Repeat</span>
-        <span class="card-sub">Hear a word, say it, see each sound</span>
+        <span class="card-sub" id="repeat-sub"></span>
       </button>
       <button class="card-btn" disabled>
         <span class="card-title">Which Word?</span>
@@ -56,6 +60,7 @@
     </section>
 
     <nav class="bottom-nav">
+      <button class="link" id="open-profile">My sounds</button>
       <button class="link" id="open-progress">Progress and family view</button>
     </nav>
   </main>
@@ -66,6 +71,7 @@
       <button class="link" id="rest">Rest</button>
       <span id="step" class="step"></span>
     </header>
+    <p id="game-note" class="tag"></p>
 
     <section class="word-card" aria-live="polite">
       <div id="w-emoji" class="emoji" aria-hidden="true"></div>
@@ -101,6 +107,31 @@
     <div class="actions">
       <button class="btn primary" id="done-home">Back home</button>
       <button class="btn secondary" id="done-progress">See progress</button>
+    </div>
+  </main>
+
+  <!-- PROFILE -->
+  <main id="screen-profile" class="screen" hidden>
+    <header class="game-top">
+      <button class="link" id="profile-back">Back</button>
+      <span class="step">My sounds</span>
+    </header>
+
+    <p id="profile-advice" class="banner" hidden></p>
+
+    <section class="block">
+      <h2>What to practise</h2>
+      <div id="profile-patterns" class="bars"></div>
+    </section>
+
+    <section class="block">
+      <h2>Sounds, hardest first</h2>
+      <div id="profile-sounds" class="bars"></div>
+    </section>
+
+    <p class="report">This is a practice guide, not a diagnosis. A noisy room or a regional accent can change the results.</p>
+    <div class="actions">
+      <button class="btn primary" id="profile-start">Start practice</button>
     </div>
   </main>
 
