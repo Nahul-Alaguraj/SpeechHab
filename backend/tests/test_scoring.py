@@ -50,3 +50,9 @@ def test_english_lexicon():
     register_english("three", ["θ", "r", "iː"])
     r = score_attempt("three", "free", "en-IN")  # unknown 'free' falls back to letters
     assert not r["perfect"]
+
+
+def test_punctuation_from_recognizer_is_ignored():
+    assert score_attempt("घर", "घर।", "hi-IN")["perfect"]
+    assert score_attempt("மழை", "மழை.", "ta-IN")["perfect"]
+    assert score_attempt("three", "Three.", "en-IN")["perfect"]

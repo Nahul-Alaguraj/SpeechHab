@@ -108,10 +108,11 @@ def speech_to_text(audio: bytes, filename: str, lang: str, mock_transcript: str 
 
 
 # ------------------------------------------------------------------ Chat
-def chat(system: str, user: str, max_tokens: int = 600) -> str:
+def chat(system: str, user: str, max_tokens: int = 2048) -> str:
+    # Reasoning tokens count toward max_tokens: a low limit can leave the visible reply empty.
     if is_mock():
         return ""
-    headers = {"Authorization": f"Bearer {api_key()}", "Content-Type": "application/json"}
+    headers = {**_headers(), "Authorization": f"Bearer {api_key()}"}
     body = {
         "model": os.getenv("SARVAM_CHAT_MODEL", "sarvam-105b-conversations"),
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -119,7 +120,7 @@ def chat(system: str, user: str, max_tokens: int = 600) -> str:
         "max_tokens": max_tokens,
     }
     r = requests.post(f"{BASE}/v2/chat/completions", headers=headers, json=body, timeout=TIMEOUT)
-    return _check(r, "chat")["choices"][0]["message"]["content"].strip()
+    return (_check(r, "chat")["choices"][0]["message"]["content"] or "").strip()
 
 
 # ------------------------------------------------------------------ Voice cloning (beta)

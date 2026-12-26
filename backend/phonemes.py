@@ -134,7 +134,13 @@ def english_phonemes(text: str) -> list[str]:
     return out
 
 
+def strip_punctuation(text: str) -> str:
+    """Drop marks the recognizer adds (। . , ?). A trailing one would hide a word-final schwa."""
+    return "".join(" " if unicodedata.category(c)[0] in "PS" else c for c in text)
+
+
 def phonemize(text: str, lang: str) -> list[str]:
+    text = strip_punctuation(text)
     code = lang.split("-")[0].lower()
     if code == "hi":
         return hindi_phonemes(text)
