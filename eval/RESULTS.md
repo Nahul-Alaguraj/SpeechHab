@@ -45,7 +45,33 @@ A clip can also be a bad rendering of the word, which counts against us here.
 - The audio model (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`, Apache-2.0) never output an aspirated or retroflex sound
   on these clips, and needs a 1.26 GB model file. It stays optional.
 
-## Next: real recordings
+## Correct speech, whole word bank
+
+Every word said correctly by 3 computer voices, one try each (`scripts/check_words.py`, Dec 26). "Clear" means no sound at
+all was flagged. After this check we dropped the words that were flagged every time, and picked check-in words that did well.
+
+| Language | Clips scored fully clear |
+|---|---|
+| Hindi | 87% (130/150) |
+| Tamil | 64% (85/132) |
+| English | 69% (85/123) |
+
+This is why the Tamil and English check-ins are labelled as early versions in the app.
+
+## Is the model voice right?
+
+`scripts/validate_pair_audio.py` keeps a word clip only if Saaras hears the right word back, within six tries.
+
+| Language | Right on the first try | Words with a checked clip | Usable pairs for Which Word? |
+|---|---|---|---|
+| Hindi | 90% (61/68) | 66 of 68 | 10 of 12 |
+| Tamil | 68% (30/44) | 42 of 44 | 3 of 5 |
+| English | 78% (31/40) | 38 of 41 | 6 of 9 |
+
+Rejected: टीन, डाल, வழி, மணம், vest, vet, wary. They mostly came back as the other word of their pair.
+First-try numbers are from the first run; two words were replaced and one was added after it.
+
+## Measure your own recordings
 
 Say each word of a pair, and save it as `eval/audio/human/<pair id>__<0 or 1>__<speaker>.webm`, where 0 or 1 is the word
 that was really said (see `pairs.json`). Audio is git-ignored. Then run `python scripts/eval_pairs.py --source human`.

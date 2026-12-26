@@ -1,10 +1,36 @@
+# Secrets: never commit these
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private notes and plans
+CLAUDE*.md
+.claude/
+docs/internal/
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv*/
+venv/
 .pytest_cache/
+.coverage
+htmlcov/
+
+# App data: results, cached voices and recordings
+data/*.db*
 data/cache/
-data/*.db
-.venv/
-CLAUDE.md
 eval/audio/
+
+# Large model files
 models/
+*.onnx
+
+# Logs, editors and systems
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

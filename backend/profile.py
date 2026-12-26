@@ -86,7 +86,7 @@ def build_profile(attempts: list[dict], patterns: list[dict]) -> dict:
     rolled = []
     for p in patterns:
         ts = [{**t, "ok": not is_pattern_error(p, s, t["heard"])} for s in p["sounds"] for t in tries.get(s, [])]
-        info = {k: p.get(k) for k in ("id", "label", "example")} | {"uncertain": bool(p.get("uncertain"))}
+        info = {k: p.get(k) for k in ("id", "label", "example", "note")} | {"uncertain": bool(p.get("uncertain"))}
         if not ts:
             rolled.append({**info, "n": 0, "accuracy": None, "status": "unknown"})
             continue
@@ -176,11 +176,11 @@ def pick_targets(profile: dict, patterns: list[dict]) -> tuple[list[dict], set[s
 
 
 def build_session(words: list[dict], profile: dict, patterns: list[dict], n: int,
-                  rng: random.Random | None = None) -> dict:
-    """Choose n words. `words` need id, level, focus and sounds."""
+                  rng: random.Random | None = None, only_sound: str | None = None) -> dict:
+    """Choose n words. `words` need id, level, focus and sounds. `only_sound` practises one chosen sound."""
     rng = rng or random.Random()
     pool = [w for w in words if usable_word(w)]
-    chosen, targets = pick_targets(profile, patterns)
+    chosen, targets = ([], {only_sound}) if only_sound else pick_targets(profile, patterns)
     status = {s["sound"]: s["status"] for s in profile["sounds"]}
     step_back = {s for s in targets if status.get(s) == "step_back"}
     improving = {s for s, st in status.items() if st == "improving"}
@@ -216,3 +216,26 @@ def build_session(words: list[dict], profile: dict, patterns: list[dict], n: int
     # Start with an easy win, then the main work.
     return {"personalised": bool(targets), "focus": [p["label"] for p in chosen],
             "items": picked["easy"][:1] + picked["target"] + picked["review"] + picked["easy"][1:]}
+
+
+def baseline_vs_now(attempts: list[dict], patterns: list[dict]) -> list[dict]:
+    """First check-in against the latest tries since then. Only patterns with enough tries on both sides."""
+    first = next((a["session"] for a in attempts if a.get("kind") == "checkin"), None)
+    before = [a for a in attempts if a["session"] == first]
+    after = [a for a in attempts if a["session"] != first]
+    out = []
+    for p in patterns:
+        def tries(some: list[dict]) -> list[bool]:
+            return [not is_pattern_error(p, s["expected"], s["heard"])
+                    for a in some for s in a["sounds"] if s["expected"] in p["sounds"]]
+        old, new = tries(before), tries(after)[-RECENT:]
+        if len(old) >= MIN_TRIES and len(new) >= MIN_TRIES:
+            out.append({"id": p["id"], "label": p["label"], "uncertain": bool(p.get("uncertain")),
+                        "before": _share(old), "before_n": len(old), "now": _share(new), "now_n": len(new)})
+    return out
+
+
+def rank_pairs(pairs: list[dict], profile: dict) -> list[dict]:
+    """Verified pairs only, the ones this person mixes up first."""
+    accuracy = {p["id"]: p["accuracy"] for p in profile["patterns"] if p["accuracy"] is not None}
+    return sorted((p for p in pairs if p["tts_verified"]), key=lambda p: accuracy.get(p["pattern"], 1.0))

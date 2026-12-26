@@ -1,0 +1,198 @@
+// Shared state, server calls and small building blocks for every screen.
+
+const store = {
+  get: (k, fallback) => localStorage.getItem("sh_" + k) ?? fallback,
+  set: (k, v) => localStorage.setItem("sh_" + k, v),
+};
+
+/** Each device gets its own random id, so people do not share one profile. */
+function deviceUser() {
+  let id = store.get("user");
+  if (!id) {
+    id = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    store.set("user", id);
+  }
+  return id;
+}
+
+export const state = {
+  cfg: null,
+  demo: false,        // simulated voices and attempts
+  sample: false,      // looking at made-up demo data
+  user: deviceUser(),
+  lang: store.get("lang", "hi-IN"),
+  minutes: Number(store.get("minutes", 3)),
+  guide: store.get("voice", "0") === "1",
+  size: store.get("size", "M"),
+  contrast: store.get("contrast", "0") === "1",
+  familyVoice: store.get("familyVoice", ""),
+};
+
+const KEYS = { lang: "lang", minutes: "minutes", guide: "voice", size: "size", contrast: "contrast", familyVoice: "familyVoice" };
+export function save(key, value) {
+  state[key] = value;
+  store.set(KEYS[key], typeof value === "boolean" ? (value ? "1" : "0") : value);
+}
+export const onboarded = () => store.get("onboarded") === "1";
+export const setOnboarded = () => store.set("onboarded", "1");
+export function forgetDevice() {
+  Object.keys(localStorage).filter((k) => k.startsWith("sh_")).forEach((k) => localStorage.removeItem(k));
+}
+
+export const langCfg = () => state.cfg.languages.find((l) => l.code === state.lang);
+export const viewer = () => (state.sample ? "sample" : state.user);
+export const query = (extra) => new URLSearchParams({ user: viewer(), lang: state.lang, ...extra });
+/** The length mark renders poorly in some fonts. */
+export const fmt = (sound) => (sound || "").replace(/ː/g, ":");
+export const pct = (x) => Math.round(x * 100) + "%";
+
+// ------------------------------------------------------------ server
+export class ApiError extends Error {
+  constructor(message, code) { super(message); this.code = code; }
+}
+
+export async function api(path, opts = {}) {
+  let r;
+  try {
+    r = await fetch(path, { ...opts, headers: { ...opts.headers, ...(state.demo ? { "X-Demo": "1" } : {}) } });
+  } catch (_) {
+    throw new ApiError("You seem to be offline. Please check the connection and try again.", "offline");
+  }
+  if (r.ok) return r;
+  let detail = null;
+  try { detail = (await r.json()).detail; } catch (_) { /* no message in the reply */ }
+  const message = (detail && detail.message) || (typeof detail === "string" ? detail : "Something went wrong. Please try again.");
+  if (detail && detail.code === "demo") enterDemo(message);
+  throw new ApiError(message, detail && detail.code);
+}
+export const getJSON = async (path, opts) => (await api(path, opts)).json();
+export const sendJSON = (path, body, method = "POST") =>
+  api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export function enterDemo(message) {
+  state.demo = true;
+  showBanner(message);
+}
+export function showBanner(text) {
+  const b = document.getElementById("banner");
+  b.hidden = !text;
+  b.textContent = text || "";
+}
+
+// ------------------------------------------------------------ building blocks
+/** h("button.btn", {onclick}, "Text", child) -> element. Text is never read as HTML. */
+export function h(spec, props = {}, ...children) {
+  const [tag, ...classes] = spec.split(".");
+  const el = document.createElement(tag || "div");
+  if (classes.length) el.className = classes.join(" ");
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el[k] = v;
+    else if (k === "style") el.style.cssText = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
+const PATHS = {
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3",
+  play: "M7 5l12 7-12 7Z", check: "M5 13l4 4L19 7", close: "M6 6l12 12M18 6L6 18",
+  settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4", info: "M12 11v6M12 7.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
+  help: "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17v.2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
+  back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", stop: "M7 7h10v10H7Z", ear: "M8 20c3 2 5-1 5-3 0-3 5-4 5-9a6 6 0 0 0-12 0M10 9a2 2 0 0 1 4 0c0 2-2 2-2 4",
+  map: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z", chart: "M4 20h16M6 16l4-5 3 3 5-7",
+  heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z",
+  text: "M5 7h14M5 12h14M5 17h8", wave: "M5 10v4M9 7v10M13 4v16M17 8v8", again: "M5 12a7 7 0 1 0 2-5M7 3v4h4",
+  down: "M12 5v14M6 13l6 6 6-6", up: "M12 19V5M6 11l6-6 6 6", dots: "M6 12h.01M12 12h.01M18 12h.01", trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+};
+/** Icons are decoration: a text label always sits next to them. */
+export function icon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", PATHS[name]);
+  svg.append(p);
+  return svg;
+}
+
+export const button = (kind, iconName, label, onclick, props) =>
+  h(`button.btn.${kind}`, { type: "button", onclick, ...props }, iconName && icon(iconName), h("span", {}, label));
+
+/** A word in its own script, so the right font and reading voice are used. */
+export const native = (spec, text, lang = state.lang) => h(spec, { lang: lang.split("-")[0] }, text);
+
+export function choices(label, items, selected, onPick) {
+  return h("div.chips", { role: "group", "aria-label": label }, items.map((it) =>
+    h("button.chip", { type: "button", "aria-pressed": String(it.value === selected), onclick: () => onPick(it.value) },
+      it.value === selected && icon("check"), it.lang ? native("span", it.label, it.lang) : it.label)));
+}
+
+/** Bottom sheet. Escape or the close button always works. Returns {close}. */
+export function sheet(title, content, { onClose, closeLabel = "Close" } = {}) {
+  const box = h("dialog.sheet", { "aria-label": title });
+  const close = () => box.close();
+  box.append(h("div.sheet-top", {}, h("h2", { tabindex: "-1" }, title),
+    h("button.link", { type: "button", onclick: close }, icon("close"), closeLabel)), h("div", {}, content));
+  box.onclose = () => { box.remove(); if (onClose) onClose(); };
+  box.onclick = (e) => { if (e.target === box) close(); };
+  document.body.append(box);
+  box.showModal();
+  box.querySelector("h2").focus();
+  return { close, box };
+}
+export function closeSheets() {
+  for (const s of document.querySelectorAll("dialog.sheet")) { s.onclose = null; s.close(); s.remove(); }
+}
+
+export function notice(title, message) {
+  sheet(title, h("p.lead", {}, message));
+}
+/** Run an action from a button, and say so in plain words if it fails. */
+export const guarded = (action) => async (...args) => {
+  try { await action(...args); } catch (e) {
+    if (!(e instanceof ApiError)) console.error(e);
+    notice(e.code === "demo" ? "Demo mode" : "That did not work",
+      e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+  }
+};
+
+// ------------------------------------------------------------ screens
+const screens = {};
+let leave = null;
+export const screen = (name, render) => { screens[name] = render; };
+/** A screen can hand over a clean-up step, such as stopping the microphone. */
+export const onLeave = (fn) => { leave = fn; };
+
+export function show(content, helpText) {
+  const view = document.getElementById("view");
+  view.replaceChildren(...[content].flat().filter(Boolean));
+  view.dataset.help = helpText || "";
+  view.classList.remove("enter");
+  void view.offsetWidth; // restart the entrance animation
+  view.classList.add("enter");
+  window.scrollTo(0, 0);
+  const title = view.querySelector("h1");
+  if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+}
+export async function go(name, params, replace = false) {
+  if (leave) { const fn = leave; leave = null; fn(); }
+  closeSheets();
+  history[replace ? "replaceState" : "pushState"]({ name }, "");
+  await guarded(() => screens[name](params))();
+}
+window.addEventListener("popstate", (e) => {
+  const name = e.state && e.state.name;
+  go(["sounds", "progress", "voice"].includes(name) ? name : "home", undefined, true);
+});
+
+export const helpButton = (speak) => h("button.link", {
+  type: "button",
+  onclick: () => {
+    const text = document.getElementById("view").dataset.help;
+    sheet("Help", [h("p.lead", {}, text), button("secondary", "play", "Read this aloud", guarded(() => speak(text, "en-IN")))]);
+  },
+}, icon("help"), "Help");

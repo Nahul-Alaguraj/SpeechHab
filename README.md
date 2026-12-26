@@ -1,82 +1,179 @@
+<div align="center">
+
+<img src="frontend/icon-192.png" alt="SpeechHab logo" width="88">
+
 # SpeechHab
 
-Short, calm speech-therapy practice on your phone, in **Hindi, Tamil and English**. Built for the Sarvam Year-End Hackathon (Open Innovation).
+**Short, calm speech practice on your phone, in हिन्दी, தமிழ் and English.**
 
-Patients play small games; the app listens, shows **which sound** was off and how to fix it, and keeps a record that therapists and families can read.
+Say a word. See which letter was off, and how to fix it.
 
-## Why it exists
+[![tests](https://github.com/Nahul-Alaguraj/SpeechHab/actions/workflows/tests.yml/badge.svg)](https://github.com/Nahul-Alaguraj/SpeechHab/actions/workflows/tests.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0B7A72)
+![Powered by Sarvam AI](https://img.shields.io/badge/powered%20by-Sarvam%20AI-0B7A72)
 
-Therapy happens in clinics, recovery happens in between. Home practice is boring and nobody can see whether it works. SpeechHab makes practice short, kind and measurable, in the languages people actually speak at home.
+</div>
 
-## How practice is personalised
+| Practise | See what was off | Know your sounds | Watch it change |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/img/practice.png" alt="Practice screen with the Hindi word for red, split into letters, and a round record button" width="200"> | <img src="docs/img/feedback.png" alt="Feedback sheet: the letter फू is marked different, with a tip to add a puff of air" width="200"> | <img src="docs/img/sound-map.png" alt="Sound map: a chart of Hindi consonants, each marked clear, needs work or not enough tries" width="200"> | <img src="docs/img/progress.png" alt="Progress screen comparing the first check-in with now" width="200"> |
 
-1. **Check-in** (Hindi for now): 13 words, one per sound group. If a sound is off, two more words check it, up to 20 words.
-2. **Sound profile:** accuracy per sound and per pattern (puff of air, voice on or off, र and ल, स and श, tongue position). A sound "needs work" only after at least 3 tries and below 70%.
-3. **Practice plan:** about 70% words for the weakest patterns, 20% review, 10% easy wins. A sound counts as clear after 80% in two sessions in a row, and steps back to easier words and a slower voice below 40%.
+<p align="center"><sub>Feedback, sound map and progress are shown with simulated or demo data.</sub></p>
 
-Silence, noise and unrelated words are never counted as mistakes. Raw audio is not stored, only results. The rules are in `backend/profile.py`.
+## Why
 
-## Sarvam products used
+Speech therapy happens in the clinic. Recovery happens at home, in between, where practice is lonely, dull and hard to judge on your own. Few tools help in the languages people speak at home.
 
-| Product | Used for | Where |
-|---|---|---|
-| Saaras (speech to text, verbatim mode) | Hearing what the patient actually said | `backend/sarvam_client.py` |
-| Bulbul (text to speech) | Model pronunciation, spoken prompts (voice-first mode) | `backend/sarvam_client.py` |
-| Sarvam chat model | Plain-language summaries for families | `backend/sarvam_client.py`, `/api/report` |
-| Instant voice cloning (beta) | Practice words in a family member's voice (with their consent) | `backend/sarvam_client.py`, `/api/family-voice` |
+SpeechHab makes home practice **short** (3 to 10 minutes), **specific** (this letter, this fix) and **kind** (no scores to chase, no streaks to lose).
 
-## How the scoring works
+> SpeechHab is a practice aid. It does not diagnose or treat anything, and it has not been clinically validated.
 
-1. The target word is turned into expected sounds (`backend/phonemes.py`). Hindi and Tamil are written phonetically, so this is rule-based.
-2. Saaras transcribes the attempt in verbatim mode, and that text is turned into sounds the same way.
-3. The two sound sequences are aligned (`backend/scoring.py`). Each sound is marked clear, swapped, missing or extra, with a plain-language hint (for example "add a puff of air").
+## Try it in two minutes
 
-**Limits, stated plainly:** this compares what a speech recognizer heard, not the raw audio, so it can miss subtle distortions. It is a practice aid, not a diagnostic tool, and has not been clinically validated.
+1. Choose a language and do the **check-in**: say 10 to 13 everyday words.
+2. Open **My sounds** and tap a letter to practise it.
+3. Open **Progress** and choose **Try with sample data** to see ten days of practice at once.
 
-### How well does it hear errors?
+No API key? It still runs, in demo mode.
 
-First measurement, on 72 **computer-voice** clips of minimal pairs (not patients, not real people):
+## Features
 
-| Scoring | Wrong sound detected | Correct sound flagged by mistake |
-|---|---|---|
-| Saaras transcript (used in the app) | 88% | 26% |
-| Audio phoneme model (`wav2vec2-xlsr-53-espeak`) | 67% | 35% |
+| | |
+|---|---|
+| **Check-in** | A few words find which sounds to work on. A sound that was off gets two more words, to be sure. |
+| **Listen and Repeat** | Every letter is lined up with its sound. The one that was off is pointed out, with one tip. |
+| **Sound map** | Your results on the traditional consonant chart, with the number of tries on every letter. |
+| **Which Word?** | A listening game with words that sound alike, such as फल and पल. |
+| **Sentences** | Written for the sounds you are practising, with Roman script and meaning. |
+| **Family voice** | Hear practice words in the voice of someone you know, with their consent. |
+| **For the family** | A plain-language summary in English, Hindi or Tamil, and a one-page report to print. |
 
-It does well on voicing, aspiration, र/ल and स/श. It is **at chance level for retroflex vs dental (डाल / दाल) and for v vs w**, and the app says so. Full table and method: [eval/RESULTS.md](eval/RESULTS.md). Next step: the same test with real recordings.
+**Made to be easy to use:** large buttons, a voice guide, three text sizes, high contrast, icons that always have a label, and help on every app screen. You can skip or rest at any time.
 
-## Run it
+## Built with Sarvam
 
-Python 3.10 or newer.
+| Sarvam product | What it does here |
+|---|---|
+| **Saaras** speech to text | Hears what was actually said, word for word |
+| **Bulbul** text to speech | Says the model words, prompts and summaries |
+| **Sarvam chat model** | Writes practice sentences and family summaries |
+| **Voice cloning** (beta) | Family voice |
+| **Transliteration** | Roman script, for people who speak a language but do not read its script |
+| **Translation** | Shows what a sentence means |
+
+Every call is in [`backend/sarvam_client.py`](backend/sarvam_client.py).
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[You say a word] --> B[Saaras writes down<br>what it heard]
+    B --> C[Both words are<br>split into sounds]
+    C --> D[Sounds are compared<br>one by one]
+    D --> E[Feedback on<br>the exact letter]
+    D --> F[Sound map]
+    F --> G[Next session]
+    G --> A
+```
+
+- **Mistakes are not hidden.** Saaras is never told which word to expect.
+- **Bad recordings do not count.** Silence, noise and unrelated words are ignored, not marked wrong.
+- **No quick judgements.** A sound gets a label only after three tries.
+- **Checked model voices.** A practice clip is used only if Saaras hears the right word back.
+- **Checked sentences.** The chat model suggests, and our own sound rules decide what is shown.
+
+## How well does it hear mistakes?
+
+We measured it, and we show the weak spots too. This is from 72 **computer-voice** clips of word pairs that differ by one sound, not from patients or real people.
+
+| | Wrong sound caught | Correct sound flagged by mistake |
+|---|:---:|:---:|
+| **Used in the app** (Saaras transcript) | **88%** | **26%** |
+| Alternative we tested (audio phoneme model) | 67% | 35% |
+
+- **Good at:** puff of air (फ / प), voice on or off (ब / प), र / ल, स / श, and short or long i.
+- **Not reliable for:** डाल / दाल and v / w, where it does no better than guessing. The app says so next to those sounds.
+- **Strongest in Hindi.** Correct computer speech was fully clear 87% of the time in Hindi, 69% in English and 64% in Tamil. The Tamil and English check-ins are marked as early versions.
+- It compares what a speech recogniser wrote, not the sound itself, so it can miss subtle errors.
+- The word lists have not been reviewed by a native-speaking linguist.
+
+Full tables and method: [eval/RESULTS.md](eval/RESULTS.md)
+
+## Run it yourself
+
+You need Python 3.10 or newer, and a [Sarvam API key](https://dashboard.sarvam.ai) for real speech.
+
+**macOS or Linux**
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+git clone https://github.com/Nahul-Alaguraj/SpeechHab.git
+cd SpeechHab
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env               # then add your SARVAM_API_KEY; it is loaded automatically
+cp .env.example .env
 uvicorn backend.main:app --reload
 ```
 
-Open http://localhost:8000. Restart the server after changing `.env`.
+**Windows (PowerShell)**
 
-**On a phone:** browsers only allow the microphone on `https` links, so `http://<your computer's IP>` will not record. Use an https tunnel, for example `cloudflared tunnel --url http://localhost:8000`, and open the link it prints. Anyone with that link can use your Sarvam credits, so close it when you are done.
-
-Without an API key it runs in **demo mode** with tones for voices and simulated attempts, so the whole flow can be tried.
-
-```bash
-python -m pytest backend/tests -q            # tests, no key needed
-python scripts/smoke.py                      # live check of the Sarvam APIs
-python scripts/eval_pairs.py --synth         # error detection and false alarms
-python scripts/check_words.py hi-IN          # words that get flagged even when said well
+```powershell
+git clone https://github.com/Nahul-Alaguraj/SpeechHab.git
+cd SpeechHab
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+uvicorn backend.main:app --reload
 ```
 
-The last three use your key and spend a few credits.
+Open **http://localhost:8000**. To use real speech, put your key after `SARVAM_API_KEY=` in `.env` and restart the server.
 
-Optional audio-level scoring (experimental, 1.26 GB model): `pip install -r requirements-audio.txt`, put `onnx/model.onnx` and `vocab.json` from [this ONNX export](https://huggingface.co/qnighy/wav2vec2-xlsr-53-espeak-cv-ft-ONNX) in `models/phoneme/`, and set `SPEECHHAB_SCORING=audio`.
+<details>
+<summary><b>Something not working?</b></summary>
 
-## Roadmap
+| Problem | Fix |
+|---|---|
+| "Demo mode: no Sarvam key is set" | Add the key to `.env`, then stop and start the server. |
+| The microphone does not work on a phone | Browsers allow it only on `https` links. Deploy the app, or run `cloudflared tunnel --url http://localhost:8000` and open the link it prints. |
+| Port 8000 is in use | Add `--port 8001` and open http://localhost:8001. |
+| PowerShell blocks `Activate.ps1` | Run `Set-ExecutionPolicy -Scope Process RemoteSigned`, then try again. |
 
-- Game 2 (Which Word?, minimal pairs) and Game 3 (Loud and Clear)
-- Therapist view with custom word lists
-- Measure detection on real recordings, and hear retroflex vs dental reliably
-- Check-in for Tamil and English
-- Offline mode and on-device processing for voice privacy
+</details>
+
+<details>
+<summary><b>Tests and scripts</b></summary>
+
+```bash
+python -m pytest backend/tests -q          # no key needed
+python scripts/smoke.py                    # live check of the Sarvam APIs
+python scripts/eval_pairs.py --synth       # the measurements above
+```
+
+The two scripts use your key and spend a few credits.
+
+</details>
+
+<details>
+<summary><b>Deploy</b></summary>
+
+The [`Dockerfile`](Dockerfile) is for any host that runs containers. On Render, choose **New > Blueprint**, pick your copy of the repo, and paste your key when asked.
+
+- Paid calls have daily limits, per visitor and in total. At the attempt limit, a visitor moves to demo mode. The limits are listed in [`.env.example`](.env.example).
+- Mount a disk at `/var/speechhab` to keep results. Without one, a restart may clear them.
+
+</details>
+
+## Privacy
+
+- **Your practice recordings are not saved.** They go to Sarvam to be turned into text, and we keep only which sounds were clear.
+- **No account.** Results are stored under a random code for your device.
+- **Family voices need consent.** Sarvam stores the voice, and you can delete it at any time.
+- **Delete everything** in Settings, in one step.
+- Anyone who has the link to your report can read it, so share it with care.
+
+## Built with
+
+Python, FastAPI and SQLite, with plain JavaScript and no front-end framework. Sources we relied on are in [docs/references.md](docs/references.md).
+
+Made for the Sarvam Year-End Hackathon, Open Innovation track.

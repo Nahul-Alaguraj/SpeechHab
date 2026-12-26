@@ -102,3 +102,15 @@ def score_attempt(target_text: str, heard_text: str, lang: str) -> dict:
         # We have no sounds for this word, so we cannot say which sound was off.
         result["usable"], result["unusable_reason"] = False, "word not in our sound list"
     return result
+
+
+def mark_letters(graphemes: list[dict], sounds: list[dict]) -> list[dict]:
+    """Attach each result to the letter it belongs to, so the screen can point at the letter that was off."""
+    results = [s for s in sounds if s["expected"]]
+    out, at = [], 0
+    for g in graphemes:
+        mine = results[at:at + len(g["phonemes"])]
+        at += len(g["phonemes"])
+        problem = next((s for s in mine if s["status"] != "ok"), None)
+        out.append({**g, "ok": problem is None, "problem": problem})
+    return out

@@ -2,13 +2,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import main
+from backend import main, storage
 
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     monkeypatch.delenv("SARVAM_API_KEY", raising=False)
-    monkeypatch.setattr(main, "DB_PATH", tmp_path / "test.db")
+    monkeypatch.setattr(storage, "DB_PATH", tmp_path / "test.db")
     return TestClient(main.app)
 
 
@@ -50,12 +50,73 @@ def test_unusable_attempt_is_not_stored(client, monkeypatch):
     assert client.get("/api/progress", params={"lang": "hi-IN", "user": "u"}).json()["attempts"] == 0
 
 
-def test_languages_without_checkin_still_get_a_session(client):
-    assert client.get("/api/checkin/next", params={"lang": "ta-IN", "session": "x"}).status_code == 404
-    assert len(client.get("/api/session", params={"lang": "ta-IN", "n": 4}).json()["items"]) == 4
+@pytest.mark.parametrize("lang", list(main.CONTENT))
+def test_every_language_has_the_whole_loop(client, lang):
+    q = {"lang": lang, "user": "u"}
+    word = client.get("/api/checkin/next", params={**q, "session": "x"}).json()["word"]
+    assert word["lang"] == lang
+    assert len(client.get("/api/session", params={**q, "n": 4}).json()["items"]) == 4
+    assert client.get("/api/pairs", params=q).json()
+    assert client.get("/api/profile", params=q).json()["chart"]
 
 
 def test_every_simulated_error_is_flagged(client):
     for w in main.WORDS.values():
         r = client.post("/api/attempt", data={"word_id": w["id"], "lang": w["lang"], "mock": "wrong"}).json()
         assert not r["perfect"], w["id"]
+
+
+# ------------------------------------------------------------ letters, sample data, one-sound practice
+def test_attempt_points_at_the_letter_that_was_off(client):
+    letters = attempt(client, main.WORDS["hi-phal"], "wrong")["letters"]
+    assert [g["text"] for g in letters] == ["फ", "ल"]
+    assert not letters[0]["ok"] and letters[0]["problem"]["letter"] == "फ" and letters[1]["ok"]
+
+
+def test_practise_one_sound(client):
+    s = client.get("/api/session", params={"lang": "hi-IN", "sound": "ʃ", "n": 4}).json()
+    target = [i for i in s["items"] if i["kind"] == "target"]
+    assert len(target) == 3 and all("ʃ" in i["sounds"] for i in target) and s["focus"] == ["श"]
+    assert client.get("/api/session", params={"lang": "hi-IN", "sound": "nope"}).status_code == 404
+
+
+@pytest.mark.parametrize("lang", list(main.CONTENT))
+def test_sample_data_shows_progress_and_is_read_only(client, lang):
+    p = client.get("/api/progress", params={"lang": lang, "user": "sample"}).json()
+    assert p["sample"] and len(p["daily"]) == 8 and p["compare"]
+    assert any(c["now"] > c["before"] for c in p["compare"])
+    word = main.CONTENT[lang]["words"][0]
+    r = client.post("/api/attempt", data={"word_id": word["id"], "lang": lang, "user": "sample"})
+    assert r.status_code == 400
+
+
+# ------------------------------------------------------------ family voice and privacy
+def save_voice(client, consent="yes", user="u"):
+    return client.post("/api/family-voice", files={"audio": ("a.wav", b"RIFF")},
+                       data={"name": "Amma", "lang": "ta-IN", "user": user, "consent": consent})
+
+
+def test_family_voice_needs_consent(client):
+    assert save_voice(client, consent="no").status_code == 400
+    assert client.get("/api/family-voice", params={"user": "u"}).json() == []
+
+
+def test_voice_belongs_to_its_user(client):
+    voice = save_voice(client).json()["voice_id"]
+    say = {"text": "அம்மா", "lang": "ta-IN", "voice_id": voice}
+    assert client.post("/api/tts", json={**say, "user": "someone-else"}).status_code == 404
+    assert client.post("/api/tts", json={**say, "user": "u"}).status_code == 200
+    assert client.delete(f"/api/family-voice/{voice}", params={"user": "someone-else"}).status_code == 404
+    assert client.delete(f"/api/family-voice/{voice}", params={"user": "u"}).status_code == 200
+    assert client.get("/api/family-voice", params={"user": "u"}).json() == []
+
+
+def test_delete_all_my_data(client):
+    save_voice(client)
+    attempt(client, main.WORDS["hi-phal"], "right")
+    attempt(client, main.WORDS["hi-phal"], "right", user="other")
+    assert client.delete("/api/my-data", params={"user": "u"}).status_code == 200
+    q = {"lang": "hi-IN"}
+    assert client.get("/api/progress", params={**q, "user": "u"}).json()["attempts"] == 0
+    assert client.get("/api/family-voice", params={"user": "u"}).json() == []
+    assert client.get("/api/progress", params={**q, "user": "other"}).json()["attempts"] == 1

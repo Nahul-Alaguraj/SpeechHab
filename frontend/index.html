@@ -4,162 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FCFCFA">
+<meta name="description" content="Short, calm speech practice in Hindi, Tamil and English.">
 <title>SpeechHab</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Tamil:wght@400;700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="app">
-  <div id="demo-banner" class="banner" hidden>Demo mode: no Sarvam key set, so voices are tones and attempts are simulated.</div>
-
-  <!-- HOME -->
-  <main id="screen-home" class="screen">
-    <header class="top">
-      <h1 class="brand">SpeechHab</h1>
-      <p class="tag">Short, calm practice. At your pace.</p>
-    </header>
-
-    <section class="block">
-      <h2>Language</h2>
-      <div id="lang-chips" class="chips" role="radiogroup" aria-label="Language"></div>
-    </section>
-
-    <section class="block">
-      <h2>Session length</h2>
-      <div id="len-chips" class="chips" role="radiogroup" aria-label="Session length"></div>
-    </section>
-
-    <section class="block">
-      <label class="switch-row">
-        <input type="checkbox" id="voice-first">
-        <span>Voice guide <small>Prompts are spoken aloud</small></span>
-      </label>
-    </section>
-
-    <section class="block">
-      <h2>Today’s path</h2>
-      <button class="card-btn" id="start-checkin" hidden>
-        <span class="card-title">Check-in</span>
-        <span class="card-sub" id="checkin-sub"></span>
-      </button>
-      <button class="card-btn primary" id="start-repeat">
-        <span class="card-title">Listen and Repeat</span>
-        <span class="card-sub" id="repeat-sub"></span>
-      </button>
-      <button class="card-btn" disabled>
-        <span class="card-title">Which Word?</span>
-        <span class="card-sub">Coming soon</span>
-      </button>
-      <button class="card-btn" disabled>
-        <span class="card-title">Loud and Clear</span>
-        <span class="card-sub">Coming soon</span>
-      </button>
-    </section>
-
-    <nav class="bottom-nav">
-      <button class="link" id="open-profile">My sounds</button>
-      <button class="link" id="open-progress">Progress and family view</button>
-    </nav>
-  </main>
-
-  <!-- GAME -->
-  <main id="screen-game" class="screen" hidden>
-    <header class="game-top">
-      <button class="link" id="rest">Rest</button>
-      <span id="step" class="step"></span>
-    </header>
-    <p id="game-note" class="tag"></p>
-
-    <section class="word-card" aria-live="polite">
-      <div id="w-emoji" class="emoji" aria-hidden="true"></div>
-      <div id="w-text" class="word"></div>
-      <div id="w-gloss" class="gloss"></div>
-    </section>
-
-    <div class="actions">
-      <button class="btn secondary" id="btn-listen">Listen</button>
-      <button class="btn primary" id="btn-record">Say it</button>
-    </div>
-
-    <div id="demo-actions" class="actions" hidden>
-      <button class="btn ghost" id="sim-right">Simulate: said it right</button>
-      <button class="btn ghost" id="sim-wrong">Simulate: wrong sound</button>
-    </div>
-
-    <section id="feedback" class="feedback" hidden aria-live="polite">
-      <p id="fb-headline" class="fb-headline"></p>
-      <div id="fb-sounds" class="sounds"></div>
-      <p id="fb-hint" class="fb-hint"></p>
-      <div class="actions">
-        <button class="btn secondary" id="btn-again">Try again</button>
-        <button class="btn primary" id="btn-next">Next word</button>
-      </div>
-    </section>
-  </main>
-
-  <!-- DONE -->
-  <main id="screen-done" class="screen" hidden>
-    <header class="top"><h1 class="brand">Well done</h1></header>
-    <p id="done-text" class="lead"></p>
-    <div class="actions">
-      <button class="btn primary" id="done-home">Back home</button>
-      <button class="btn secondary" id="done-progress">See progress</button>
-    </div>
-  </main>
-
-  <!-- PROFILE -->
-  <main id="screen-profile" class="screen" hidden>
-    <header class="game-top">
-      <button class="link" id="profile-back">Back</button>
-      <span class="step">My sounds</span>
-    </header>
-
-    <p id="profile-advice" class="banner" hidden></p>
-
-    <section class="block">
-      <h2>What to practise</h2>
-      <div id="profile-patterns" class="bars"></div>
-    </section>
-
-    <section class="block">
-      <h2>Sounds, hardest first</h2>
-      <div id="profile-sounds" class="bars"></div>
-    </section>
-
-    <p class="report">This is a practice guide, not a diagnosis. A noisy room or a regional accent can change the results.</p>
-    <div class="actions">
-      <button class="btn primary" id="profile-start">Start practice</button>
-    </div>
-  </main>
-
-  <!-- PROGRESS -->
-  <main id="screen-progress" class="screen" hidden>
-    <header class="game-top">
-      <button class="link" id="progress-back">Back</button>
-      <span class="step">Progress</span>
-    </header>
-
-    <section class="block">
-      <h2>Accuracy by day</h2>
-      <div id="chart-daily" class="chart"></div>
-    </section>
-
-    <section class="block">
-      <h2>Sounds to keep practising</h2>
-      <div id="chart-sounds" class="bars"></div>
-    </section>
-
-    <section class="block">
-      <h2>Family summary</h2>
-      <div id="report-lang-chips" class="chips"></div>
-      <button class="btn secondary" id="make-report">Write summary</button>
-      <p id="report-text" class="report"></p>
-    </section>
+  <p id="banner" class="banner" role="status" hidden></p>
+  <main id="view" tabindex="-1">
+    <div class="splash"><img src="icon.svg" alt="" width="96" height="96"><p>SpeechHab</p></div>
   </main>
 </div>
-<script src="app.js"></script>
+<noscript>SpeechHab needs JavaScript to play and hear words.</noscript>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

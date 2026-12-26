@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+.venv
+models
+eval
+docs
+scripts
+**/__pycache__
+.pytest_cache
+data/cache
+data/*.db*
+CLAUDE*.md

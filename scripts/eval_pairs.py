@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding="utf-8")
 load_dotenv(ROOT / ".env")
 
-from backend import main  # noqa: E402,F401  (loads the English lexicon and accepted variants)
+from backend import content  # noqa: E402,F401  (loads the language data)
 from backend import sarvam_client as sarvam  # noqa: E402
 from backend.phonemes import phonemize  # noqa: E402
 from backend.scoring import align, compare, score_attempt  # noqa: E402

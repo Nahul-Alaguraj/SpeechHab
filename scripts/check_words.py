@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from eval_pairs import AUDIO, SPEAKERS, hear_transcript  # also loads .env and the language data
 from backend import sarvam_client as sarvam
-from backend.main import CONTENT
+from backend.content import CONTENT
 from backend.scoring import score_attempt
 
 

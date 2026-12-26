@@ -153,3 +153,18 @@ def test_session_without_a_profile_starts_easy():
 def test_words_we_cannot_score_are_never_practised():
     s = pr.build_session(WORDS, pr.build_profile([], PATTERNS), PATTERNS, 99, random.Random(1))
     assert not {"hi-daal-dd", "hi-teen-tin"} & {i["id"] for i in s["items"]}
+
+
+def test_baseline_vs_now_needs_enough_tries_on_both_sides():
+    first = [{**attempt("फल", "पल", "c", i), "kind": "checkin"} for i in range(3)]
+    assert pr.baseline_vs_now(first + [attempt("फल", "फल", "s2", 10)], PATTERNS) == []
+    rows = pr.baseline_vs_now(first + [attempt("फल", "फल", "s2", 10 + i) for i in range(4)], PATTERNS)
+    asp = next(r for r in rows if r["id"] == "aspiration")
+    assert (asp["before"], asp["before_n"], asp["now"], asp["now_n"]) == (0, 3, 1, 4)
+
+
+def test_only_verified_pairs_weakest_pattern_first():
+    p = pr.build_profile([attempt("साल", "शाल", ts=i) for i in range(4)], PATTERNS)
+    ranked = pr.rank_pairs(HI["pairs"], p)
+    assert ranked[0]["pattern"] == "sibilants"
+    assert all(x["tts_verified"] for x in ranked)

@@ -5,7 +5,9 @@ Products used:
   2. Bulbul text-to-speech    POST /text-to-speech  (model is configurable, so the
                                                      newest model can be dropped in)
   3. Sarvam chat (105B)       POST /v2/chat/completions  (caregiver summaries)
-  4. Instant voice cloning    POST /voices/create, POST /voices/clone  (beta)
+  4. Instant voice cloning    POST /voices/create, POST /voices/clone, DELETE /voices/delete/{id}  (beta)
+  5. Text translation         POST /translate       (what a practice sentence means)
+  6. Transliteration          POST /transliterate   (reading help in Roman letters)
 
 Without SARVAM_API_KEY the app runs in mock mode: TTS returns a short tone,
 STT uses a transcript supplied by the caller, chat uses a template.
@@ -14,15 +16,22 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import math
 import os
 import struct
+import time
 import wave
+from contextvars import ContextVar
 
 import requests
 
 BASE = os.getenv("SARVAM_BASE_URL", "https://api.sarvam.ai")
-TIMEOUT = 40
+TIMEOUT = 30
+RETRY_ON = {429, 503}
+RETRY_WAITS = (0.5, 1.5)  # seconds before the 2nd and 3rd try
+log = logging.getLogger("speechhab.sarvam")
+force_mock: ContextVar[bool] = ContextVar("force_mock", default=False)  # set per request (demo mode)
 
 
 def api_key() -> str | None:
@@ -30,7 +39,7 @@ def api_key() -> str | None:
 
 
 def is_mock() -> bool:
-    return api_key() is None
+    return force_mock.get() or api_key() is None
 
 
 def _headers() -> dict:
@@ -50,13 +59,43 @@ def _audio_part(filename: str, audio: bytes) -> tuple[str, bytes, str]:
 
 
 class SarvamError(RuntimeError):
-    pass
+    """`message` is safe to show to a person. The technical reason goes to the log."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
-def _check(resp: requests.Response, what: str) -> dict:
-    if resp.status_code >= 400:
-        raise SarvamError(f"{what} failed ({resp.status_code}): {resp.text[:300]}")
-    return resp.json()
+_MESSAGES = {
+    402: "The voice service has run out of credits for now. You can keep exploring in demo mode.",
+    429: "The voice service is busy. Please wait a moment and try again.",
+    503: "The voice service is busy. Please wait a moment and try again.",
+}
+
+
+def _request(what: str, method: str, path: str, **kwargs) -> dict:
+    """One Sarvam call, with retries when busy. Logs timing and status only: no text, no audio."""
+    status = None
+    for wait in (*RETRY_WAITS, None):
+        start = time.monotonic()
+        try:
+            resp = requests.request(method, f"{BASE}{path}", timeout=TIMEOUT,
+                                    **{"headers": _headers(), **kwargs})
+        except requests.RequestException as e:
+            log.warning("%s failed: %s after %d ms", what, type(e).__name__, (time.monotonic() - start) * 1000)
+            raise SarvamError("We could not reach the voice service. Please check the connection and try again.") from e
+        status = resp.status_code
+        log.info("%s %d in %d ms", what, status, (time.monotonic() - start) * 1000)
+        if status < 400:
+            return resp.json() if resp.content else {}
+        if status not in RETRY_ON or wait is None:
+            break
+        time.sleep(wait)
+    try:
+        log.warning("%s error code: %s", what, resp.json()["error"]["code"])
+    except (ValueError, KeyError, TypeError):
+        pass
+    raise SarvamError(_MESSAGES.get(status, "The voice service had a problem. Please try again."), status)
 
 
 # ------------------------------------------------------------------ TTS
@@ -80,9 +119,9 @@ def text_to_speech(text: str, lang: str, pace: float = 1.0, voice_id: str | None
     if is_mock():
         return _tone_wav()
     if voice_id:
-        r = requests.post(f"{BASE}/voices/clone", headers=_headers(), timeout=TIMEOUT,
-                          json={"voice_id": voice_id, "text": text, "language_code": lang})
-        data = _check(r, "voice clone synthesis")
+        # This endpoint takes form fields, not JSON. (None, value) makes requests send multipart.
+        fields = {"voice_id": voice_id, "text": text, "language_code": lang, "pace": str(pace)}
+        data = _request("voice clone speech", "POST", "/voices/clone", files={k: (None, v) for k, v in fields.items()})
         return base64.b64decode(data.get("audio_b64") or data.get("audio"))
     payload = {
         "text": text,
@@ -91,8 +130,7 @@ def text_to_speech(text: str, lang: str, pace: float = 1.0, voice_id: str | None
         "speaker": speaker or os.getenv("SARVAM_TTS_SPEAKER", "shubh"),
         "pace": pace,
     }
-    r = requests.post(f"{BASE}/text-to-speech", headers=_headers(), json=payload, timeout=TIMEOUT)
-    data = _check(r, "text-to-speech")
+    data = _request("text to speech", "POST", "/text-to-speech", json=payload)
     return base64.b64decode(data["audios"][0])
 
 
@@ -103,8 +141,7 @@ def speech_to_text(audio: bytes, filename: str, lang: str, mock_transcript: str 
         return {"transcript": mock_transcript or "", "language_code": lang, "mock": True}
     files = {"file": _audio_part(filename or "audio.webm", audio)}
     data = {"model": "saaras:v4", "mode": "verbatim", "language_code": lang}
-    r = requests.post(f"{BASE}/speech-to-text", headers=_headers(), files=files, data=data, timeout=TIMEOUT)
-    out = _check(r, "speech-to-text")
+    out = _request("speech to text", "POST", "/speech-to-text", files=files, data=data)
     return {"transcript": out.get("transcript", ""), "language_code": out.get("language_code", lang), "mock": False}
 
 
@@ -120,8 +157,25 @@ def chat(system: str, user: str, max_tokens: int = 2048) -> str:
         "temperature": 0.4,
         "max_tokens": max_tokens,
     }
-    r = requests.post(f"{BASE}/v2/chat/completions", headers=headers, json=body, timeout=TIMEOUT)
-    return (_check(r, "chat")["choices"][0]["message"]["content"] or "").strip()
+    reply = _request("chat", "POST", "/v2/chat/completions", headers=headers, json=body)
+    return (reply["choices"][0]["message"]["content"] or "").strip()
+
+
+# ------------------------------------------------------------------ Translation and transliteration
+def translate(text: str, source: str, target: str) -> str:
+    if is_mock() or source == target:
+        return ""
+    return _request("translate", "POST", "/translate", json={
+        "input": text, "source_language_code": source, "target_language_code": target,
+        "model": "mayura:v1", "mode": "formal"})["translated_text"].strip()
+
+
+def to_roman(text: str, source: str) -> str:
+    """Reading help for people who speak the language but do not read its script."""
+    if is_mock() or source.startswith("en"):
+        return ""
+    return _request("transliterate", "POST", "/transliterate", json={
+        "input": text, "source_language_code": source, "target_language_code": "en-IN"})["transliterated_text"].strip()
 
 
 # ------------------------------------------------------------------ Voice cloning (beta)
@@ -130,8 +184,15 @@ def create_family_voice(audio: bytes, filename: str, name: str, lang: str) -> st
     if is_mock():
         return "mock-voice"
     files = {"file": _audio_part(filename or "ref.wav", audio)}
-    r = requests.post(f"{BASE}/voices/create", headers=_headers(), files=files,
-                      data={"name": name, "language": lang}, timeout=TIMEOUT)
-    data = _check(r, "voice creation")
-    # response shape: the SDK exposes created.data.voice_id
-    return (data.get("data") or data).get("voice_id")
+    data = _request("voice create", "POST", "/voices/create", files=files, data={"name": name, "language": lang})
+    return data["data"]["voice_id"]
+
+
+def delete_family_voice(voice_id: str) -> None:
+    if voice_id == "mock-voice":
+        return
+    try:
+        _request("voice delete", "DELETE", f"/voices/delete/{voice_id}")
+    except SarvamError as e:
+        if e.status != 404:  # already gone is fine
+            raise

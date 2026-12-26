@@ -1,0 +1,19 @@
+# Render blueprint: New > Blueprint > pick this repo, then paste the key when asked.
+services:
+  - type: web
+    name: speechhab
+    runtime: docker
+    plan: free            # results are lost when a free service restarts: add a disk at /var/speechhab on a paid plan
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false       # asked for in the dashboard, never stored in the repo
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v3
+      - key: SARVAM_TTS_SPEAKER
+        value: shubh
+      - key: SPEECHHAB_IP_HEADER   # per-visitor caps need the visitor's address, not the proxy's
+        value: cf-connecting-ip
+      - key: SPEECHHAB_CAP_ATTEMPT # per visitor, everyone together (per day)
+        value: "150,1500"
