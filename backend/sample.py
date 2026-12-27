@@ -23,9 +23,9 @@ def _swap(sound: str, patterns: list[dict]) -> str | None:
     return None
 
 
-def attempts(cfg: dict, now: float | None = None) -> list[dict]:
+def attempts(cfg: dict, now: float | None = None, seed: int = 7) -> list[dict]:
     now = now or time.time()
-    rng = random.Random(7)
+    rng = random.Random(seed)
     by_id = {w["id"]: w for w in cfg["words"]}
     pool = [w for w in cfg["words"] if usable_word(w)]
     first = [p for p in cfg["patterns"] if not p.get("uncertain")]

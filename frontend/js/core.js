@@ -103,7 +103,10 @@ const PATHS = {
   back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", stop: "M7 7h10v10H7Z", ear: "M8 20c3 2 5-1 5-3 0-3 5-4 5-9a6 6 0 0 0-12 0M10 9a2 2 0 0 1 4 0c0 2-2 2-2 4",
   map: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z", chart: "M4 20h16M6 16l4-5 3 3 5-7",
   heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z",
-  text: "M5 7h14M5 12h14M5 17h8", again: "M5 12a7 7 0 1 0 2-5M7 3v4h4",
+  text: "M5 7h14M5 12h14M5 17h8", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  radio: "M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M5 19A10 10 0 0 1 5 5M19 5a10 10 0 0 1 0 14",
+  blocks: "M4 13h7v7H4ZM13 13h7v7h-7ZM8.5 4h7v7h-7Z", home: "M4 11l8-7 8 7v9h-5v-6H9v6H4Z", star: "M12 4l2.400 5 5.600 .8-4 3.900 .9 5.500L12 16.600l-4.900 2.600 .9-5.500-4-3.900 5.600-.8Z",
+  again: "M5 12a7 7 0 1 0 2-5M7 3v4h4",
   down: "M12 5v14M6 13l6 6 6-6", up: "M12 19V5M6 11l6-6 6 6", dots: "M6 12h.01M12 12h.01M18 12h.01", trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
 };
 /** Icons are decoration: a text label always sits next to them. */
@@ -117,6 +120,18 @@ export function icon(name) {
   p.setAttribute("d", PATHS[name]);
   svg.append(p);
   return svg;
+}
+
+/** Our own little helper: a speech bubble with a sound wave on top. Decoration only. */
+export function mascot(mood = "hello") {
+  const face = {
+    hello: '<circle cx="46" cy="58" r="5"/><circle cx="74" cy="58" r="5"/><path d="M48 72q12 10 24 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+    listen: '<circle cx="46" cy="58" r="5"/><circle cx="74" cy="58" r="5"/><circle cx="60" cy="74" r="6"/>',
+    happy: '<path d="M39 60q7-9 14 0M67 60q7-9 14 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M46 69h28q-3 14-14 14t-14-14Z"/>',
+  }[mood];
+  const box = h("span.mascot", { "aria-hidden": "true" });
+  box.innerHTML = `<svg viewBox="0 0 120 120"><path d="M28 32h64a16 16 0 0 1 16 16v36a16 16 0 0 1-16 16H58l-20 15v-15H28a16 16 0 0 1-16-16V48a16 16 0 0 1 16-16Z" fill="var(--accent)"/><g stroke="var(--accent)" stroke-width="6" stroke-linecap="round"><path d="M44 24v-6M60 24V8M76 24v-6"/></g><g fill="#fff">${face}</g></svg>`; // fixed drawing, no outside text
+  return box;
 }
 
 export const button = (kind, iconName, label, onclick, props) =>
@@ -169,7 +184,7 @@ export const onLeave = (fn) => { leave = fn; };
 
 export function show(content, helpText) {
   const view = document.getElementById("view");
-  view.replaceChildren(...[content].flat().filter(Boolean));
+  view.replaceChildren(...[content].flat(Infinity).filter(Boolean));
   view.dataset.help = helpText || "";
   view.classList.remove("enter");
   void view.offsetWidth; // restart the entrance animation
@@ -178,15 +193,34 @@ export function show(content, helpText) {
   const title = view.querySelector("h1");
   if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
 }
+const TABS = [["home", "home", "Today"], ["games", "blocks", "Games"], ["sounds", "map", "Sounds"], ["progress", "chart", "Progress"]];
+/** The tab bar (a side bar on a laptop). Hidden during a game, so there is one thing to do at a time. */
+function drawTabs(name) {
+  const nav = document.getElementById("tabs");
+  const on = TABS.some(([id]) => id === name);
+  nav.hidden = !on;
+  document.body.dataset.view = on ? "tabs" : "focus";
+  if (on) nav.replaceChildren(...TABS.map(([id, ic, label]) => h("button.tab", { type: "button", "aria-current": id === name ? "page" : null, onclick: () => go(id) }, icon(ic), h("span", {}, label))));
+}
+
 export async function go(name, params, replace = false) {
   if (leave) { const fn = leave; leave = null; fn(); }
   closeSheets();
+  drawTabs(name);
   history[replace ? "replaceState" : "pushState"]({ name }, "");
   await guarded(() => screens[name](params))();
 }
 window.addEventListener("popstate", (e) => {
   const name = e.state && e.state.name;
-  go(["sounds", "progress", "voice"].includes(name) ? name : "home", undefined, true);
+  go(["games", "sounds", "progress", "voice", "people"].includes(name) ? name : "home", undefined, true);
+});
+
+// Laptop keys: space starts and stops recording, Enter takes the main step of an open sheet. Escape already closes it.
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("button,input,textarea,a,select,summary,audio")) return;
+  const open = document.querySelector("dialog.sheet[open]");
+  const aim = e.key === " " && !open ? document.querySelector(".rec:not([hidden])") : e.key === "Enter" && open ? open.querySelector(".btn.primary") : null;
+  if (aim) { e.preventDefault(); aim.click(); }
 });
 
 export const helpButton = (speak) => h("button.link", {

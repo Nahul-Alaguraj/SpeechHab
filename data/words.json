@@ -113,6 +113,12 @@
         {"label": "Tongue on the teeth", "letters": ["त", "थ", "द", "ध", "न"]},
         {"label": "Lips", "letters": ["प", "फ", "ब", "भ", "म"]},
         {"label": "Others", "letters": ["य", "र", "ल", "व", "श", "स", "ह"]}
+      ],
+      "pictures": ["hi-pani", "hi-ghar", "hi-roti", "hi-chai", "hi-kitab", "hi-khidki", "hi-phool", "hi-bhalu", "hi-ghoda", "hi-ghadi", "hi-tamatar", "hi-topi", "hi-dibba", "hi-doctor", "hi-tala", "hi-tota", "hi-gaay", "hi-gajar", "hi-bas", "hi-bakri", "hi-billi", "hi-seb", "hi-suraj", "hi-sabun", "hi-sher", "hi-chabi", "hi-kela", "hi-rassi"],
+      "shows": [
+        {"id": "weather", "title": "Weather report", "lines": [{"text": "नमस्ते, यह है सुबह का मौसम।", "meaning": "Hello, this is the morning weather."}, {"text": "आज धूप निकली है।", "meaning": "The sun is out today."}, {"text": "शाम को हल्की बारिश होगी।", "meaning": "There will be light rain in the evening."}, {"text": "छाता साथ रखिए।", "meaning": "Keep an umbrella with you."}]},
+        {"id": "shoutout", "title": "Shoutout to a friend", "lines": [{"text": "यह गाना मेरे दोस्त के लिए है।", "meaning": "This song is for my friend."}, {"text": "आप हमेशा सबको हँसाते हैं।", "meaning": "You always make everyone laugh."}, {"text": "जल्दी घर आइए।", "meaning": "Come home soon."}, {"text": "हम साथ में चाय पिएँगे।", "meaning": "We will have tea together."}]},
+        {"id": "tea", "title": "Tea advert", "lines": [{"text": "थक गए हैं? चाय पीजिए।", "meaning": "Tired? Have some tea."}, {"text": "ताज़ी पत्ती, गरम पानी, थोड़ा दूध।", "meaning": "Fresh leaves, hot water, a little milk."}, {"text": "एक कप सुबह, एक कप शाम।", "meaning": "One cup in the morning, one in the evening."}, {"text": "घर की चाय, सबसे खास।", "meaning": "Home tea, the most special."}]}
       ]
     },
     "ta-IN": {
@@ -194,6 +200,12 @@
         {"label": "Stops", "letters": ["க", "ச", "ட", "த", "ப"]},
         {"label": "Through the nose", "letters": ["ங", "ஞ", "ண", "ந", "ம", "ன"]},
         {"label": "Flowing sounds", "letters": ["ய", "ர", "ல", "வ", "ழ", "ள", "ற"]}
+      ],
+      "pictures": ["ta-veedu", "ta-naai", "ta-poonai", "ta-mazhai", "ta-paal", "ta-kili", "ta-maram", "ta-karadi", "ta-paravai", "ta-kan", "ta-vandi", "ta-meen", "ta-yaanai", "ta-nilaa", "ta-poo", "ta-kai", "ta-kaadhu", "ta-maadu"],
+      "shows": [
+        {"id": "weather", "title": "Weather report", "lines": [{"text": "வணக்கம், இது காலை வானிலை.", "meaning": "Hello, this is the morning weather."}, {"text": "இன்று வெயில் அதிகம்.", "meaning": "It is very sunny today."}, {"text": "மாலையில் மழை வரலாம்.", "meaning": "It may rain in the evening."}, {"text": "குடை எடுத்துச் செல்லுங்கள்.", "meaning": "Take an umbrella with you."}]},
+        {"id": "shoutout", "title": "Shoutout to a friend", "lines": [{"text": "இது என் நண்பருக்கான பாட்டு.", "meaning": "This is a song for my friend."}, {"text": "நீங்கள் எப்போதும் சிரிக்க வைப்பீர்கள்.", "meaning": "You always make people laugh."}, {"text": "சீக்கிரம் வீட்டுக்கு வாருங்கள்.", "meaning": "Come home soon."}, {"text": "நாம் சேர்ந்து தேநீர் குடிப்போம்.", "meaning": "We will have tea together."}]},
+        {"id": "tea", "title": "Tea advert", "lines": [{"text": "களைப்பாக இருக்கிறதா? தேநீர் குடியுங்கள்.", "meaning": "Tired? Have some tea."}, {"text": "நல்ல இலை, சூடான பால்.", "meaning": "Good leaves, hot milk."}, {"text": "காலையில் ஒன்று, மாலையில் ஒன்று.", "meaning": "One in the morning, one in the evening."}, {"text": "வீட்டுத் தேநீர் மிகவும் நல்லது.", "meaning": "Home tea is very good."}]}
       ]
     },
     "en-IN": {
@@ -281,6 +293,12 @@
         {"label": "Middle of the tongue", "sounds": ["ʃ", "tʃ"]},
         {"label": "Back of the tongue", "sounds": ["k", "ŋ"]},
         {"label": "Vowels", "sounds": ["i", "iː"]}
+      ],
+      "pictures": ["en-water", "en-window", "en-van", "en-three", "en-thumb", "en-ship", "en-fish", "en-milk", "en-sheep", "en-tree", "en-leaf", "en-shoe", "en-shirt", "en-brush", "en-sun", "en-soap", "en-snake", "en-rain", "en-rice", "en-lamp", "en-lion", "en-lemon", "en-chair", "en-cheese", "en-chicken"],
+      "shows": [
+        {"id": "weather", "title": "Weather report", "lines": [{"text": "Good morning, here is the weather.", "meaning": ""}, {"text": "The sun is out today.", "meaning": ""}, {"text": "We may see some rain later.", "meaning": ""}, {"text": "Keep an umbrella with you.", "meaning": ""}]},
+        {"id": "shoutout", "title": "Shoutout to a friend", "lines": [{"text": "This song is for my friend.", "meaning": ""}, {"text": "You always make us laugh.", "meaning": ""}, {"text": "Please come home soon.", "meaning": ""}, {"text": "We will have tea and cheese.", "meaning": ""}]},
+        {"id": "tea", "title": "Tea advert", "lines": [{"text": "Feeling tired? Have some tea.", "meaning": ""}, {"text": "Fresh leaves, hot water, a little milk.", "meaning": ""}, {"text": "One cup in the morning.", "meaning": ""}, {"text": "This tea is the best in town.", "meaning": ""}]}
       ]
     }
   }

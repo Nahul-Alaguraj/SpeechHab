@@ -15,7 +15,8 @@ from fastapi import HTTPException, Request
 from . import sarvam_client as sarvam
 from .storage import day_of, db
 
-DEFAULTS = {"attempt": (150, 1500), "tts": (150, 1500), "report": (8, 150), "sentences": (10, 150), "voice": (3, 20)}
+DEFAULTS = {"attempt": (150, 1500), "tts": (150, 1500), "report": (8, 150), "sentences": (10, 150), "voice": (3, 20),
+            "link": (40, 1000)}
 LIMIT_MESSAGE = ("Today's free practice limit is reached. You can keep exploring in demo mode, "
                  "where voices and attempts are simulated. Your saved results are safe.")
 
@@ -56,8 +57,12 @@ def is_over(kind: str, request: Request) -> bool:
 
 def spend(kind: str, request: Request) -> None:
     """Count one paid call, or stop with a friendly 429. Free in demo mode."""
-    if sarvam.is_mock():
-        return
+    if not sarvam.is_mock():
+        count(kind, request)
+
+
+def count(kind: str, request: Request) -> None:
+    """The same limit for things that cost nothing but should not be tried endlessly, such as invite codes."""
     day, (each, total) = day_of(time.time()), caps(kind)
     with db() as con:
         who = _who(con, request, day)

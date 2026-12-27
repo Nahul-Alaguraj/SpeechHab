@@ -14,6 +14,7 @@ MIN_TRIES = 3        # one noisy recording must not label a sound as weak
 WEAK_BELOW = 0.70
 GRADUATE_AT = 0.80   # in each of the last two sessions
 STEP_BACK_BELOW = 0.40
+UNSURE_SHARE = 0.3   # above this share of "not sure" tries, a sound is not judged at all
 RECENT = 12          # tries per sound that count, so old results fade out
 MAX_CHECKIN = 20
 FOLLOW_UPS = 2
@@ -40,13 +41,31 @@ def is_pattern_error(pattern: dict, expected: str, heard: str | None) -> bool:
     return a is not None and b is not None and a != b
 
 
+def is_unsure(pattern: dict, expected: str, heard: str | None) -> bool:
+    """A swap that only shows a difference we cannot hear, such as ड heard as द."""
+    if not pattern.get("uncertain") or expected not in pattern["sounds"] or not is_pattern_error(pattern, expected, heard):
+        return False
+    if pattern["rule"] == "any":
+        return True
+    same_otherwise = pattern["rule"] != "curled" or FEATURES[expected][1:3] == FEATURES[heard][1:3]
+    return heard in pattern["sounds"] and same_otherwise
+
+
+def relabel(attempts: list[dict], patterns: list[dict]) -> list[dict]:
+    """Results saved before "not sure" existed get the same treatment as new ones."""
+    shaky = [p for p in patterns if p.get("uncertain")]
+    return [{**a, "sounds": [{**s, "status": "unsure"} if s["status"] == "swapped"
+                             and any(is_unsure(p, s["expected"], s["heard"]) for p in shaky) else s
+                             for s in a["sounds"]]} for a in attempts]
+
+
 # ---------------------------------------------------------------- profile
 def _tries(attempts: list[dict]) -> dict[str, list[dict]]:
     """{sound: [{ok, heard, session}, ...]} in time order."""
     out: dict[str, list[dict]] = {}
     for a in sorted(attempts, key=lambda a: a["ts"]):
         for s in a["sounds"]:
-            if s["expected"]:
+            if s["expected"] and s["status"] != "unsure":
                 out.setdefault(s["expected"], []).append(
                     {"ok": s["status"] == "ok", "heard": s["heard"], "session": a["session"]})
     return out
@@ -79,15 +98,22 @@ def _summary(tries: list[dict]) -> dict:
 
 def build_profile(attempts: list[dict], patterns: list[dict]) -> dict:
     tries = _tries(attempts)
-    sounds = []
+    not_sure = Counter(s["expected"] for a in attempts for s in a["sounds"] if s["status"] == "unsure")
+    sounds = [{"sound": s, "n": 0, "accuracy": None, "status": "unsure", "often_heard_as": None}
+              for s in not_sure if s not in tries]
     for sound, ts in tries.items():
         swaps = Counter(t["heard"] for t in ts[-RECENT:] if not t["ok"] and t["heard"])
         sounds.append({"sound": sound, **_summary(ts),
                        "often_heard_as": swaps.most_common(1)[0][0] if swaps else None})
+        if not_sure[sound] >= UNSURE_SHARE * (len(ts) + not_sure[sound]):
+            sounds[-1]["status"] = "unsure"  # a few clear tries do not settle it when the rest were a coin toss
     rolled = []
     for p in patterns:
         ts = [{**t, "ok": not is_pattern_error(p, s, t["heard"])} for s in p["sounds"] for t in tries.get(s, [])]
         info = {k: p.get(k) for k in ("id", "label", "example", "note")} | {"uncertain": bool(p.get("uncertain"))}
+        if ts and p.get("uncertain"):
+            rolled.append({**info, "n": len(ts), "accuracy": None, "status": "unsure"})
+            continue
         if not ts:
             rolled.append({**info, "n": 0, "accuracy": None, "status": "unknown"})
             continue
@@ -98,7 +124,7 @@ def build_profile(attempts: list[dict], patterns: list[dict]) -> dict:
         recent = _summary(ts)
         rolled.append({**info, "n": n, "accuracy": recent["accuracy"], "status": recent["status"]})
     return {"attempts": len(attempts), "advice": see_therapist(attempts),
-            "sounds": sorted(sounds, key=lambda s: (s["n"] < MIN_TRIES, s["accuracy"], -s["n"])),
+            "sounds": sorted(sounds, key=lambda s: (s["n"] < MIN_TRIES, s["accuracy"] or 0, -s["n"])),
             "patterns": sorted(rolled, key=lambda p: (p["accuracy"] is None, p["accuracy"] or 0))}
 
 
@@ -110,7 +136,7 @@ def see_therapist(attempts: list[dict]) -> str | None:
         return "very_low"
     sessions: dict[str, list[bool]] = {}
     for a in sorted(attempts, key=lambda a: a["ts"]):
-        sessions.setdefault(a["session"], []).extend(s["status"] == "ok" for s in a["sounds"] if s["expected"])
+        sessions.setdefault(a["session"], []).extend(s["status"] == "ok" for s in a["sounds"] if s["expected"] and s["status"] != "unsure")
     scores = [_share(v) for v in sessions.values() if len(v) >= 10]  # skip very short sessions
     if len(scores) >= 3 and sum(scores[:-1]) / len(scores[:-1]) - scores[-1] >= 0.3:
         return "sudden_drop"
@@ -132,7 +158,7 @@ def next_checkin_word(words: list[dict], probes: list[str], done: list[dict], sk
     focus = {w["id"]: w.get("focus") for w in words}
     for a in done:
         sound = focus.get(a["word_id"])
-        if a["word_id"] not in probes or all(s["status"] == "ok" for s in a["sounds"] if s["expected"] == sound):
+        if a["word_id"] not in probes or all(s["status"] in ("ok", "unsure") for s in a["sounds"] if s["expected"] == sound):
             continue
         more = [w["id"] for w in words if w.get("focus") == sound and w["id"] not in probes and usable_word(w)]
         for wid in more[:FOLLOW_UPS]:
@@ -185,17 +211,17 @@ def pick_targets(profile: dict, patterns: list[dict]) -> tuple[list[dict], set[s
     targets: set[str] = set()
     for p in chosen:
         inside = [s for s in by_id[p["id"]]["sounds"] if s in known]
-        targets |= {s for s in inside if s in weak} or {s for s in inside if known[s]["accuracy"] < WEAK_BELOW}
+        targets |= {s for s in inside if s in weak} or {s for s in inside if (known[s]["accuracy"] or 0) < WEAK_BELOW}
     covered = {s for p in patterns for s in p["sounds"]}
     return chosen, targets | (weak - covered)
 
 
 def build_session(words: list[dict], profile: dict, patterns: list[dict], n: int,
-                  rng: random.Random | None = None, only_sound: str | None = None) -> dict:
-    """Choose n words. `words` need id, level, focus and sounds. `only_sound` practises one chosen sound."""
+                  rng: random.Random | None = None, only: set[str] | None = None) -> dict:
+    """Choose n words. `words` need id, level, focus and sounds. `only` practises just these sounds."""
     rng = rng or random.Random()
     pool = [w for w in words if usable_word(w)]
-    chosen, targets = ([], {only_sound}) if only_sound else pick_targets(profile, patterns)
+    chosen, targets = ([], only) if only else pick_targets(profile, patterns)
     status = {s["sound"]: s["status"] for s in profile["sounds"]}
     step_back = {s for s in targets if status.get(s) == "step_back"}
     improving = {s for s, st in status.items() if st == "improving"}
@@ -240,12 +266,15 @@ def baseline_vs_now(attempts: list[dict], patterns: list[dict]) -> list[dict]:
     after = [a for a in attempts if a["session"] != first]
     out = []
     for p in patterns:
+        if p.get("uncertain"):
+            continue
+
         def tries(some: list[dict]) -> list[bool]:
             return [not is_pattern_error(p, s["expected"], s["heard"])
                     for a in some for s in a["sounds"] if s["expected"] in p["sounds"]]
         old, new = tries(before), tries(after)[-RECENT:]
         if len(old) >= MIN_TRIES and len(new) >= MIN_TRIES:
-            out.append({"id": p["id"], "label": p["label"], "uncertain": bool(p.get("uncertain")),
+            out.append({"id": p["id"], "label": p["label"],
                         "before": _share(old), "before_n": len(old), "now": _share(new), "now_n": len(new)})
     return out
 

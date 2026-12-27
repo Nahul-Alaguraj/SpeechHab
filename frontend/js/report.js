@@ -1,14 +1,23 @@
 // One printable page for a therapist or the family. Reads results only: it never starts a paid call.
-import { button, getJSON, h } from "./core.js";
+import { button, getJSON, h, state } from "./core.js";
 import { compareList, dailyChart, patternCard } from "./results.js";
 
 const page = document.getElementById("report");
 const params = new URLSearchParams(location.search);
-const who = new URLSearchParams({ user: params.get("user") || "", lang: params.get("lang") || "hi-IN" });
+const token = params.get("share");
+
+/** Someone else's results come through their share link. Your own come from this device, so its id is never in the address. */
+async function results() {
+  if (token) return getJSON("/api/shared/" + encodeURIComponent(token));
+  const lang = params.get("lang") || state.lang;
+  const who = new URLSearchParams({ user: params.has("sample") ? "sample" : state.user, lang });
+  const [profile, progress] = await Promise.all([getJSON("/api/profile?" + who), getJSON("/api/progress?" + who)]);
+  return { lang, profile, progress };
+}
 
 async function load() {
-  const [cfg, profile, progress] = await Promise.all(["/api/config", "/api/profile?" + who, "/api/progress?" + who].map((u) => getJSON(u)));
-  const language = cfg.languages.find((l) => l.code === who.get("lang")).label;
+  const [cfg, { lang, profile, progress }] = await Promise.all([getJSON("/api/config"), results()]);
+  const language = cfg.languages.find((l) => l.code === lang).label;
   const patterns = profile.patterns.filter((p) => p.n);
   page.replaceChildren(...[
     h("header.bar", {}, h("span.brand", {}, h("img", { src: "/icon.svg", alt: "", width: 36, height: 36 }), "SpeechHab"),

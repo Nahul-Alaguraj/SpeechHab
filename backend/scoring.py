@@ -12,7 +12,7 @@ class SoundResult:
     index: int
     expected: str | None   # None means an extra sound was heard
     heard: str | None      # None means the sound was left out
-    status: str            # "ok" | "swapped" | "missing" | "extra"
+    status: str            # "ok" | "swapped" | "missing" | "extra" | "unsure"
     hint: str = ""
 
 
@@ -53,6 +53,14 @@ def register_accepted(lang: str, variants: dict[str, list[str]]) -> None:
     _ACCEPTED[lang] = {sound: set(others) for sound, others in variants.items()}
 
 
+# Differences the recognizer cannot hear. {language: test(expected, heard)}. Filled from words.json.
+_UNSURE: dict[str, Callable[[str, str], bool]] = {}
+
+
+def register_unsure(lang: str, test: Callable[[str, str], bool]) -> None:
+    _UNSURE[lang] = test
+
+
 def _why_unusable(expected: list[str], heard: list[str]) -> str | None:
     """Bad data must not label a sound as weak, so it is reported and never stored."""
     if not heard:
@@ -66,6 +74,7 @@ def compare(expected: list[str], heard: list[str], lang: str,
             same: Callable[[str, str], bool] | None = None) -> dict:
     """Mark every expected sound as ok, swapped, missing, or note an extra one."""
     accepted = _ACCEPTED.get(lang, {})
+    unsure = _UNSURE.get(lang, lambda e, h: False)
 
     def matches(e: str, h: str) -> bool:
         return e == h or h in accepted.get(e, ()) or bool(same and same(e, h))
@@ -76,19 +85,24 @@ def compare(expected: list[str], heard: list[str], lang: str,
         if e is not None and h is not None and matches(e, h):
             sounds.append(SoundResult(idx, e, h, "ok"))
             ok += 1
+        elif e is not None and h is not None and unsure(e, h):
+            # At chance level in our tests, so calling this a mistake would be a coin toss.
+            sounds.append(SoundResult(idx, e, h, "unsure"))
         elif e is not None and h is not None:
             sounds.append(SoundResult(idx, e, h, "swapped", describe_difference(e, h)))
         elif e is not None:
             sounds.append(SoundResult(idx, e, None, "missing", "A sound was left out."))
         else:
             sounds.append(SoundResult(idx, None, h, "extra", "An extra sound was added."))
-    first_problem = next((s for s in sounds if s.status != "ok" and s.expected), None)
+    first_problem = next((s for s in sounds if s.status not in ("ok", "unsure") and s.expected), None)
+    judged = len(expected) - sum(s.status == "unsure" for s in sounds)
     problem = _why_unusable(expected, heard)
     return {
         "expected": expected,
         "heard": heard,
-        "accuracy": round(ok / len(expected), 3) if expected else 0.0,
+        "accuracy": round(ok / judged, 3) if judged else 0.0,
         "perfect": bool(expected) and ok == len(expected) == len(sounds),
+        "unsure": bool(judged < len(expected) and ok == judged and len(sounds) == len(expected)),
         "sounds": [asdict(s) for s in sounds],
         "first_problem": asdict(first_problem) if first_problem else None,
         "usable": problem is None,
@@ -111,6 +125,6 @@ def mark_letters(graphemes: list[dict], sounds: list[dict]) -> list[dict]:
     for g in graphemes:
         mine = results[at:at + len(g["phonemes"])]
         at += len(g["phonemes"])
-        problem = next((s for s in mine if s["status"] != "ok"), None)
+        problem = next((s for s in sorted(mine, key=lambda s: s["status"] == "unsure") if s["status"] != "ok"), None)
         out.append({**g, "ok": problem is None, "problem": problem})
     return out

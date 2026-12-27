@@ -150,5 +150,5 @@ def test_offline_shell_lists_every_app_script(client):
     """The service worker saves these on the first visit. One wrong path would stop it installing."""
     shell = re.findall(r'"(/[^"]*)"', re.search(r"const SHELL = \[(.*?)\]", (main.ROOT / "frontend/sw.js").read_text("utf-8"))[1])
     assert all(client.get(path).status_code == 200 for path in shell)
-    scripts = {f"/js/{p.name}" for p in (main.ROOT / "frontend/js").glob("*.js")} - {"/js/report.js"}
+    scripts = {f"/js/{p.name}" for p in (main.ROOT / "frontend/js").glob("*.js")} - {"/js/report.js", "/js/therapist.js"}
     assert scripts <= set(shell)

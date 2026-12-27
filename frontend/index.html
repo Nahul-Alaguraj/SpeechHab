@@ -4,24 +4,106 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FCFCFA">
-<meta name="description" content="Short, calm speech practice in Hindi, Tamil and English.">
-<title>SpeechHab</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="Speech practice at home in Hindi, Tamil and English. Say a word and see which sound was clear.">
+<title>SpeechHab: speech practice at home, in your language</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Tamil:wght@400;700&display=swap">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/landing.css">
 </head>
-<body>
-<div id="app">
-  <p id="banner" class="banner" role="status" hidden></p>
-  <main id="view" tabindex="-1">
-    <div class="splash"><img src="icon.svg" alt="" width="96" height="96"><p>SpeechHab</p></div>
-  </main>
-</div>
-<noscript>SpeechHab needs JavaScript to play and hear words.</noscript>
-<script type="module" src="js/main.js"></script>
+<body class="landing">
+<header class="wrap bar"><span class="brand"><img src="/icon.svg" alt="" width="36" height="36">SpeechHab</span><a class="btn link" href="/app">Open the app</a></header>
+<main>
+  <section class="wrap hero-row">
+    <div>
+      <h1>Say a word. See which sound was clear.</h1>
+      <p class="lead">Short speech practice at home, in Hindi, Tamil and English. It is for people building their speech back up, and for the families who practise with them.</p>
+      <p class="actions"><a class="btn primary big" href="/app">Try it now</a><a class="btn big" href="/app?sample">See sample progress</a></p>
+      <p class="small">No sign-up. Works in your phone's browser.</p>
+    </div>
+    <figure class="demo" aria-label="Example: the word phal, fruit. The first sound, ph, was different. The second sound, l, was clear.">
+      <p lang="hi" class="demo-word" aria-hidden="true">फल</p>
+      <div class="letters" aria-hidden="true">
+        <div class="letter off"><span class="sym" lang="hi">फ</span><span class="mark">different</span></div>
+        <div class="letter ok"><span class="sym" lang="hi">ल</span><span class="mark">clear</span></div>
+      </div>
+      <figcaption>“We heard प. Add a puff of air.”</figcaption>
+    </figure>
+  </section>
+
+  <section class="band"><div class="wrap">
+    <h2>Practice mostly happens at home</h2>
+    <p class="lead">Between visits to a speech therapist, it is hard to know what to practise or whether a word came out right. SpeechHab gives a starting point: it picks the words, listens, and points at the letter to work on.</p>
+  </div></section>
+
+  <section class="wrap">
+    <h2>How it works</h2>
+    <ol class="shots" tabindex="0" aria-label="Pictures of the app">
+      <li><img src="/img/practice.png" alt="The practice screen, with a Hindi word, its letters and a round record button" width="390" height="844" loading="lazy"><h3>Say everyday words</h3><p>A short check-in finds which sounds to start with.</p></li>
+      <li><img src="/img/feedback.png" alt="The feedback screen, pointing at one letter with a tip" width="390" height="844" loading="lazy"><h3>See each sound</h3><p>The letter that was off is pointed out, with one tip.</p></li>
+      <li><img src="/img/today.png" alt="The Today screen, with a path of short lessons for each sound" width="390" height="844" loading="lazy"><h3>Follow your path</h3><p>Lessons start with the sounds you need most. Points are for effort, not for being right.</p></li>
+      <li><img src="/img/progress.png" alt="The progress screen, comparing the first check-in with now, using demo data" width="390" height="844" loading="lazy"><h3>Watch it change</h3><p>Then and now, with the number of tries behind every figure. This picture uses demo data.</p></li>
+    </ol>
+  </section>
+
+  <section class="wrap">
+    <h2>Seven ways to speak</h2>
+    <ul class="plain">
+      <li><strong>Say It.</strong> Hear a word, say it, see each sound.</li>
+      <li><strong>Pick and Say.</strong> Three words, one is played. Say the one you heard.</li>
+      <li><strong>Name It.</strong> Say what is in the picture.</li>
+      <li><strong>On Air.</strong> Read a tiny radio show at your own pace.</li>
+      <li><strong>Say to Build.</strong> Build a line, one spoken word at a time.</li>
+      <li><strong>Sentences.</strong> Written for the sounds you are working on.</li>
+      <li><strong>My tricky sounds.</strong> Only the ones that need it.</li>
+    </ul>
+    <p>There are no lost lives, no broken streaks and no leaderboards. Rest days change nothing.</p>
+  </section>
+
+  <section class="band"><div class="wrap">
+    <h2>Languages</h2>
+    <dl class="langs">
+      <div><dt lang="hi">हिन्दी</dt><dd>Hindi. The most complete, and the most accurate in our tests.</dd></div>
+      <div><dt lang="ta">தமிழ்</dt><dd>Tamil. An early version that makes more mistakes.</dd></div>
+      <div><dt>English</dt><dd>An early version that makes more mistakes.</dd></div>
+    </dl>
+    <p>The word lists have not been checked by a native-speaking linguist yet.</p>
+  </div></section>
+
+  <section class="wrap">
+    <h2>Built with Sarvam</h2>
+    <dl class="uses">
+      <div><dt>Saaras</dt><dd>Writes down what you said, word for word, and times each word on air.</dd></div>
+      <div><dt>Bulbul</dt><dd>Says the practice words, prompts and summaries.</dd></div>
+      <div><dt>Sarvam chat</dt><dd>Writes practice sentences and family summaries. Our own sound rules check each sentence before you see it.</dd></div>
+      <div><dt>Voice cloning</dt><dd>Lets a family member’s voice say the words, if that person agrees.</dd></div>
+      <div><dt>Transliteration and translation</dt><dd>Show a sentence in Roman letters, with its meaning.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap">
+    <h2>For speech therapists</h2>
+    <p class="lead">See what someone practised between sessions, and set the sounds for the week. They give you a code, and you see nothing until they say yes.</p>
+    <p class="actions"><a class="btn" href="/therapist?demo">Open the therapist demo</a></p>
+  </section>
+
+  <section class="band"><div class="wrap two-col">
+    <div><h2>What it can and cannot hear</h2>
+      <p>We tested it on 72 computer-voice clips. It caught 76% of the wrong sounds, and flagged 15% of the correct ones by mistake. It has not been tested on real patients.</p>
+      <p>It cannot tell <span lang="hi">डाल</span> from <span lang="hi">दाल</span>, or v from w. For those it says “not sure” and does not judge.</p>
+      <p>It is a practice guide, not a diagnosis, and it has not been clinically validated.</p></div>
+    <div><h2>Your voice stays private</h2>
+      <p>Your recording goes to Sarvam to be turned into text. We do not keep it. We keep only which sounds were clear.</p>
+      <p>You can delete everything at any time, in Settings.</p>
+      <p><a href="/privacy.html">Read the privacy page</a></p></div>
+  </div></section>
+
+  <section class="wrap last"><h2>Start with one word</h2><p class="actions"><a class="btn primary big" href="/app">Try it now</a></p></section>
+</main>
+<footer class="wrap small"><p>Made for the Sarvam Year-End Hackathon. <a href="https://github.com/Nahul-Alaguraj/SpeechHab">See the code on GitHub</a></p></footer>
 </body>
 </html>

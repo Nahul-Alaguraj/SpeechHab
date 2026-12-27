@@ -48,7 +48,7 @@ def test_needs_work_threshold():
 def test_voicing_error_is_not_counted_as_retroflex():
     p = pr.build_profile([attempt("दाल", "ताल", ts=i) for i in range(3)], PATTERNS)
     assert pattern(p, "voicing")["accuracy"] == 0
-    assert pattern(p, "retroflex")["accuracy"] == 1
+    assert pattern(p, "retroflex")["status"] == "unsure"
 
 
 def test_missing_sound_fits_no_pattern():
@@ -106,6 +106,18 @@ def test_checkin_never_repeats_and_stops_at_the_limit():
     assert len(asked) == pr.MAX_CHECKIN == len(set(asked))
 
 
+def test_a_difference_we_cannot_hear_is_not_judged():
+    p = pr.build_profile([attempt("डाल", "दाल", ts=i) for i in range(4)] + [attempt("डाल", "डाल", ts=9)], PATTERNS)
+    d = next(s for s in p["sounds"] if s["sound"] == "ɖ")
+    assert d["status"] == "unsure" and pattern(p, "retroflex")["accuracy"] is None
+    assert not pr.pick_targets(p, PATTERNS)[1]
+
+
+def test_old_results_are_relabelled():
+    old = {"sounds": [{"expected": "ɖ", "heard": "d̪", "status": "swapped"}, {"expected": "l", "heard": "r", "status": "swapped"}]}
+    assert [s["status"] for s in pr.relabel([old], PATTERNS)[0]["sounds"]] == ["unsure", "swapped"]
+
+
 def test_checkin_state_for_old_and_stale_sessions():
     said = [{"session": "old", "kind": "checkin"}]
     assert pr.checkin_state(said, [], 0)["checked_in"]  # from before check-ins were tracked
@@ -149,7 +161,7 @@ def test_session_targets_the_weak_sound_without_repeats():
 def test_reliable_patterns_are_practised_before_uncertain_ones():
     a = [attempt("दाल", "डाल", ts=i) for i in range(4)] + [attempt("साल", "शाल", ts=9 + i) for i in range(4)]
     chosen, _ = pr.pick_targets(pr.build_profile(a, PATTERNS), PATTERNS)
-    assert [p["id"] for p in chosen] == ["sibilants", "retroflex"]
+    assert [p["id"] for p in chosen] == ["sibilants"]
 
 
 def test_session_without_a_profile_starts_easy():

@@ -83,6 +83,7 @@ async function record(seconds, onReady, onLevel) {
   meter.fftSize = 512;
   ctx.createMediaStreamSource(stream).connect(meter);
   const data = new Uint8Array(meter.fftSize);
+  const levels = []; // how loud the voice was while speaking, kept only to compare the start and end of this clip
   const start = performance.now();
   me.stop = () => rec.state !== "inactive" && rec.stop();
   const tick = () => {
@@ -90,6 +91,7 @@ async function record(seconds, onReady, onLevel) {
     meter.getByteTimeDomainData(data);
     const loud = Math.sqrt(data.reduce((s, v) => s + ((v - 128) / 128) ** 2, 0) / data.length);
     const spent = (performance.now() - start) / 1000;
+    if (loud > 0.015) levels.push(loud);
     onLevel(Math.min(1, loud * 5), Math.min(1, spent / seconds), Math.max(0, Math.ceil(seconds - spent)));
     if (spent >= seconds) me.stop(); else requestAnimationFrame(tick);
   };
@@ -104,7 +106,12 @@ async function record(seconds, onReady, onLevel) {
   stream.getTracks().forEach((t) => t.stop());
   ctx.close();
   live = null;
-  return me.cancelled ? null : new Blob(chunks, { type: rec.mimeType });
+  if (me.cancelled) return null;
+  const clip = new Blob(chunks, { type: rec.mimeType });
+  const mean = (part) => part.reduce((s, v) => s + v, 0) / part.length;
+  const third = Math.floor(levels.length / 3);
+  clip.fades = third > 10 && mean(levels.slice(-third)) < 0.5 * mean(levels.slice(0, third));
+  return clip;
 }
 
 const fileName = (blob) => (blob.type.includes("mp4") ? "clip.mp4" : blob.type.includes("wav") ? "clip.wav" : "clip.webm");

@@ -22,8 +22,22 @@ def test_hindi_aspiration_swap_detected():
 
 def test_hindi_retroflex_vs_dental():
     r = score_attempt("टीन", "तीन", "hi-IN")
-    assert r["first_problem"]["status"] == "swapped"
-    assert "tongue curled back" in r["first_problem"]["hint"]
+    assert r["sounds"][0]["status"] == "unsure"  # we cannot hear this one, so it is not called a mistake
+    assert r["unsure"] and not r["perfect"] and r["first_problem"] is None and r["accuracy"] == 1.0
+
+
+def test_unsure_does_not_hide_a_real_mistake():
+    r = score_attempt("डाल", "दार", "hi-IN")
+    assert [s["status"] for s in r["sounds"]] == ["unsure", "ok", "swapped"]
+    assert not r["unsure"] and r["first_problem"]["expected"] == "l" and r["accuracy"] == 0.5
+
+
+def test_both_backends_must_agree():
+    from backend.scoring_backends import merge
+    said, audio = score_attempt("फल", "पल", "hi-IN"), score_attempt("फल", "फल", "hi-IN")
+    assert merge(said, audio)["sounds"][0]["status"] == "unsure" and merge(said, audio)["unsure"]
+    assert merge(said, said)["sounds"][0]["status"] == "swapped"
+    assert merge(audio, audio)["perfect"]
 
 
 def test_hindi_perfect():

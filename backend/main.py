@@ -1,7 +1,9 @@
 """SpeechHab API. The rules live in scoring.py and profile.py; this file only connects them."""
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import logging
 import os
@@ -18,13 +20,13 @@ from pydantic import BaseModel, Field
 # Must run before sarvam_client is imported: it reads settings at import time.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from . import guard, sample
+from . import care, games, guard, path, sample, storage
 from . import profile as prof
 from . import sarvam_client as sarvam
 from . import sentences as sent
 from .content import CONTENT, DATA, ROOT, WORDS
-from .phonemes import letter_for, phonemize, sound_of, sound_tip
-from .scoring import mark_letters
+from .phonemes import clean_words, letter_for, phonemize, sound_of, sound_tip
+from .scoring import compare, mark_letters, score_attempt
 from .scoring_backends import get_backend
 from .storage import day_of, db, load_attempts, load_checkins, save_attempt, save_checkin
 
@@ -67,7 +69,12 @@ def language(lang: str) -> dict:
 
 def attempts_of(user: str, lang: str) -> list[dict]:
     cfg = language(lang)
-    return sample.attempts(cfg) if user == sample.USER else load_attempts(user, lang, sarvam.is_mock())
+    found = sample.attempts(cfg) if user == sample.USER else load_attempts(user, lang, sarvam.is_mock())
+    return prof.relabel(found, cfg["patterns"])
+
+
+def rows_of(table: str, user: str, lang: str) -> list[dict]:
+    return [] if user == sample.USER else storage.rows(table, user, lang, sarvam.is_mock())
 
 
 def real_user(user: str) -> str:
@@ -182,6 +189,17 @@ def _mutate(word: dict, lang: str) -> str:
 
 
 # ------------------------------------------------------------------ attempt
+def with_letters(word: dict, result: dict) -> dict:
+    """Say how each letter went, with a tip for the one that was off."""
+    lang, letters = word["lang"], mark_letters(word["graphemes"], result["sounds"])
+    for g in letters:
+        if g["problem"]:
+            g["problem"] = {**g["problem"], "tip": sound_tip(g["problem"]["expected"]),
+                            "letter": letter_for(g["problem"]["expected"], lang),
+                            "heard_letter": letter_for(g["problem"]["heard"], lang) if g["problem"]["heard"] else None}
+    return {**result, "letters": letters}
+
+
 @app.post("/api/attempt")
 def attempt(
     request: Request,
@@ -206,19 +224,23 @@ def attempt(
     result = get_backend().score(word["text"], blob, audio.filename if audio else "", lang, mock_transcript)
     if not result["usable"]:
         return result  # bad data is never stored
-    result["letters"] = mark_letters(word["graphemes"], result["sounds"])
-    for g in result["letters"]:
-        if g["problem"]:
-            g["problem"] = {**g["problem"], "tip": sound_tip(g["problem"]["expected"]),
-                            "letter": letter_for(g["problem"]["expected"], lang),
-                            "heard_letter": letter_for(g["problem"]["heard"], lang) if g["problem"]["heard"] else None}
+    if kind == "name" and not result["unsure"] and result["accuracy"] < games.ENOUGH_LIKE:
+        # A picture can have two names. Another word is not a mistake, so it is never stored as one.
+        return {**result, "usable": False, "unusable_reason": "another word"}
     save_attempt(user, lang, word_id, result, cue_level, session, kind)
-    return result
+    return with_letters(word, result)
 
 
 # ------------------------------------------------------------------ progress
-def _progress(user: str, lang: str) -> dict:
-    rows = attempts_of(user, lang)
+def _events(user: str, lang: str, attempts: list[dict]) -> list[dict]:
+    """Every completed try in any game. A spoken pick is already an attempt, so only tapped ones are added."""
+    return ([{k: a[k] for k in ("session", "ts", "kind", "accuracy")} for a in attempts]
+            + [{**p, "kind": "pick", "accuracy": None} for p in rows_of("picks", user, lang) if not p["spoken"]]
+            + [{**x, "accuracy": None} for x in rows_of("lines", user, lang)])
+
+
+def _progress(user: str, lang: str, rows: list[dict] | None = None) -> dict:
+    rows = attempts_of(user, lang) if rows is None else rows
     daily: dict[str, list[float]] = {}
     for r in rows:
         daily.setdefault(day_of(r["ts"]), []).append(r["accuracy"])
@@ -230,6 +252,7 @@ def _progress(user: str, lang: str) -> dict:
         "daily": [{"day": d, "accuracy": round(sum(v) / len(v), 3), "n": len(v)} for d, v in sorted(daily.items())],
         "week": [{"day": d, "practised": d in daily} for d in (day_of(today - 86400 * i) for i in range(6, -1, -1))],
         "compare": prof.baseline_vs_now(rows, language(lang)["patterns"]),
+        "sessions": path.sessions(_events(user, lang, rows), rows_of("feels", user, lang))[:60],
         "summary": note["text"] if note else None,
         "sample": user == sample.USER,
     }
@@ -271,9 +294,9 @@ def _chart(cfg: dict, lang: str, sounds: list[dict]) -> list[dict]:
     return rows
 
 
-def _profile(user: str, lang: str) -> dict:
+def _profile(user: str, lang: str, attempts: list[dict] | None = None) -> dict:
     cfg = language(lang)
-    attempts = attempts_of(user, lang)
+    attempts = attempts_of(user, lang) if attempts is None else attempts
     result = prof.build_profile(attempts, cfg["patterns"])
     for s in result["sounds"]:
         s["letter"] = letter_for(s["sound"], lang)
@@ -291,12 +314,99 @@ def profile(lang: str, user: str = "guest"):
     return _profile(user, lang)
 
 
+def _pattern(cfg: dict, unit: str) -> dict:
+    found = next((p for p in cfg["patterns"] if p["id"] == unit), None)
+    if not found:
+        raise HTTPException(404, "unknown unit")
+    return found
+
+
+# ------------------------------------------------------------------ learning path
+@app.get("/api/path")
+def learning_path(lang: str, user: str = "guest"):
+    cfg, now = language(lang), time.time()
+    profile_now, attempts, lessons = _profile(user, lang), attempts_of(user, lang), rows_of("lessons", user, lang)
+    events = _events(user, lang, attempts)
+    log = path.sessions(events, [])
+    from_others = care.for_person(user, lang)
+    return {**from_others, "units": path.build_units(profile_now, cfg.get("pairs", []), lessons),
+            "checked_in": profile_now["checked_in"], "checkin_open": profile_now["checkin_open"],
+            "focus": profile_now["focus"], "xp": path.xp(events, lessons),
+            "seconds_today": path.seconds_today(log, day_of, now),
+            "badges": path.badges(log, lessons, profile_now["checked_in"], profile_now),
+            "recap": path.recap(log, prof.baseline_vs_now(attempts, cfg["patterns"]), now)}
+
+
+class Lesson(BaseModel):
+    user: str
+    lang: str
+    unit: str
+    step: str = Field(pattern="^(listen|words|sentences|check)$")
+    session: str = Field(min_length=1, max_length=64)
+
+
+@app.post("/api/lesson")
+def finish_lesson(req: Lesson):
+    """Finished means at least one try was made. How it went does not matter."""
+    _pattern(language(req.lang), req.unit)
+    real_user(req.user)
+    if not any(e["session"] == req.session for e in _events(req.user, req.lang, attempts_of(req.user, req.lang))):
+        raise HTTPException(400, "This lesson has no tries yet.")
+    storage.add("lessons", user=req.user, lang=req.lang, session=req.session, unit=req.unit, step=req.step, mock=int(sarvam.is_mock()))
+    return {"ok": True, "xp": path.XP_LESSON}
+
+
+class Feel(BaseModel):
+    user: str
+    lang: str
+    session: str = Field(min_length=1, max_length=64)
+    score: int = Field(ge=1, le=5)
+    note: str = Field("", max_length=200)
+
+
+@app.post("/api/feel")
+def feel(req: Feel):
+    language(req.lang)
+    real_user(req.user)
+    storage.add("feels", **req.model_dump(), mock=int(sarvam.is_mock()))
+    return {"ok": True}
+
+
+@app.get("/api/export.csv")
+def export(lang: str, user: str):
+    out = io.StringIO()
+    table = csv.writer(out)
+    table.writerow(["day", "time (IST)", "activity", "word", "sound", "heard as", "result", "demo data"])
+    for a in attempts_of(user, lang):
+        when = time.gmtime(a["ts"] + storage.IST)
+        for s in a["sounds"]:
+            table.writerow([time.strftime("%Y-%m-%d", when), time.strftime("%H:%M", when), a["kind"], WORDS[a["word_id"]]["text"],
+                            s["expected"] or "", s["heard"] or "", {"ok": "clear", "unsure": "not sure"}.get(s["status"], s["status"]),
+                            "yes" if user == sample.USER or sarvam.is_mock() else "no"])
+    # The mark at the start makes Excel read Hindi and Tamil correctly.
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="speechhab-{lang}.csv"'})
+
+
 @app.get("/api/session")
-def session(lang: str, user: str = "guest", n: int = Query(4, ge=1, le=20), sound: str | None = None):
+def session(lang: str, user: str = "guest", n: int = Query(4, ge=1, le=20), sound: str | None = None,
+            unit: str | None = None, pictures: bool = False, tricky: bool = False):
     cfg = language(lang)
+    bank = [w for w in cfg["words"] if not pictures or w["id"] in cfg["pictures"]]
     if sound and not any(sound in w["sounds"] for w in cfg["words"] if prof.usable_word(w)):
         raise HTTPException(404, "no words for this sound yet")
-    plan = prof.build_session(cfg["words"], _profile(user, lang), cfg["patterns"], n, only_sound=sound)
+    profile_now, only = _profile(user, lang), {sound} if sound else None
+    if unit:
+        pattern = _pattern(cfg, unit)
+        weak = {s["sound"] for s in profile_now["sounds"] if s["status"] in ("needs_work", "step_back")}
+        only = (weak & set(pattern["sounds"])) or set(pattern["sounds"])
+    if tricky:
+        only = prof.pick_targets(profile_now, cfg["patterns"])[1]
+        if not only:
+            raise HTTPException(404, {"code": "info", "message": "No tricky sounds yet. A sound shows up here after at least three tries. Say It is a good place to start."})
+    plan = prof.build_session(bank, profile_now, cfg["patterns"], n, only=only)
+    if unit:
+        plan["focus"] = [pattern["label"]]
     if sound:
         plan["focus"] = [letter_for(sound, lang)]
     plan["items"] = [{**WORDS[i["id"]], "kind": i["kind"], "pace": i["pace"]} for i in plan["items"]]
@@ -312,14 +422,122 @@ def pairs(lang: str, user: str = "guest", n: int = Query(5, ge=1, le=10)):
     return [{"id": p["id"], "label": labels.get(p["pattern"], ""), "words": [WORDS[w] for w in p["words"]]} for p in ranked]
 
 
+# ------------------------------------------------------------------ Pick and Say
+@app.get("/api/pick")
+def pick(lang: str, user: str = "guest", n: int = Query(5, ge=1, le=10), unit: str | None = None):
+    return games.pick_rounds(WORDS, lang, language(lang).get("pairs", []), _profile(user, lang), n, unit)
+
+
+@app.post("/api/pick/hear")
+def pick_hear(request: Request, lang: str = Form(...), target: str = Form(...), choices: str = Form(...), user: str = Form(...),
+              session: str = Form(...), mock: str = Form("right"), audio: UploadFile | None = File(None)):
+    """Which of the shown words was said? When it is the target, listening and speaking are both settled."""
+    language(lang)
+    real_user(user)
+    shown = [WORDS[w] for w in choices.split(",") if w in WORDS and WORDS[w]["lang"] == lang]
+    if target not in {w["id"] for w in shown}:
+        raise HTTPException(400, "unknown words")
+    blob = read_audio(audio)
+    if not sarvam.is_mock() and not blob:
+        raise HTTPException(400, "No sound was recorded.")
+    guard.spend("attempt", request)
+    pretend = WORDS[target] if mock == "right" else min((w for w in shown if w["id"] != target),
+                                                        key=lambda w: games.distance(w["sounds"], WORDS[target]["sounds"]))
+    said = sarvam.speech_to_text(blob, audio.filename or "" if audio else "", lang, pretend["text"])["transcript"]
+    word = games.closest(said, shown, target, lang)
+    if not word or not score_attempt(word["text"], said, lang)["usable"]:
+        return {"usable": False}
+    heard = phonemize(said, lang)
+    if word["id"] != target:  # the wrong word heard, or the right word said unclearly? Only the person knows.
+        return {"usable": True, "ask": True, "word": word["id"], "heard": heard}
+    return {"usable": True, "ask": False, "word": word["id"], **_save_pick(user, lang, session, target, target, heard)}
+
+
+def _save_pick(user: str, lang: str, session: str, target: str, meant: str, heard: list[str]) -> dict:
+    result = {**compare(WORDS[meant]["sounds"], heard, lang), "mock": sarvam.is_mock()} if heard else None
+    spoken = bool(result and result["usable"])
+    storage.add("picks", user=user, lang=lang, session=session, word_id=meant, correct=int(meant == target),
+                spoken=int(spoken), mock=int(sarvam.is_mock()))
+    if not result:
+        return {}
+    if spoken:
+        save_attempt(user, lang, meant, result, 0, session, "pick")
+    return with_letters(WORDS[meant], result)
+
+
+class Pick(BaseModel):
+    user: str
+    lang: str
+    session: str = Field(min_length=1, max_length=64)
+    target: str
+    meant: str
+    heard: list[str] = Field([], max_length=30)  # empty when the word was tapped and not said
+
+
+@app.post("/api/pick/meant")
+def pick_meant(req: Pick):
+    language(req.lang)
+    real_user(req.user)
+    if any(WORDS.get(w, {}).get("lang") != req.lang for w in (req.target, req.meant)):
+        raise HTTPException(404, "unknown word")
+    return {"right": req.target == req.meant, **_save_pick(req.user, req.lang, req.session, req.target, req.meant, req.heard)}
+
+
+# ------------------------------------------------------------------ On Air, and lines said word by word
+@app.get("/api/shows")
+def shows(lang: str, user: str = "guest"):
+    cfg = language(lang)
+    return games.rank_shows(cfg, lang, prof.pick_targets(_profile(user, lang), cfg["patterns"])[1])
+
+
+def _line(line: str, lang: str) -> dict:
+    found = next((x for x in games.show_lines(language(lang), lang) if x["id"] == line), None)
+    if not found:
+        with db() as con:
+            row = con.execute("SELECT body FROM sentences WHERE id=? AND lang=?", (line, lang)).fetchone()
+        if not row:
+            raise HTTPException(404, "unknown sentence")
+        found = json.loads(row["body"])
+    return found
+
+
+@app.post("/api/line")
+def say_line(request: Request, line: str = Form(...), lang: str = Form(...), user: str = Form(...), session: str = Form(...),
+             kind: str = Form(..., pattern="^(onair|sentence|build)$"), word: int | None = Form(None),
+             mock: str = Form("right"), audio: UploadFile | None = File(None)):
+    """Which words came through. Sound results are not touched: running speech is harder to judge than one word."""
+    real_user(user)
+    text = _line(line, lang)
+    want = clean_words(text["text"], lang)
+    if word is not None:
+        if not 0 <= word < len(want):
+            raise HTTPException(404, "unknown word")
+        want = [want[word]]
+    blob = read_audio(audio)
+    if not sarvam.is_mock() and not blob:
+        raise HTTPException(400, "No sound was recorded.")
+    guard.spend("attempt", request)
+    pretend = " ".join(want if mock == "right" else want[:-1])
+    heard = sarvam.speech_to_text(blob, audio.filename or "" if audio else "", lang, pretend, timing=kind == "onair")
+    if not heard["transcript"].strip():
+        return {"usable": False}
+    out = {"usable": True, "words": sent.words_heard(" ".join(want), heard["transcript"], lang, text.get("practise", []))}
+    if kind == "onair":
+        out |= {"pace": games.pace(heard["words"]), "usual": games.usual([x["pace"] for x in rows_of("lines", user, lang)])}
+    if word is None:  # one whole line is one try
+        storage.add("lines", user=user, lang=lang, session=session, kind=kind, line=line, pace=out.get("pace"), mock=int(sarvam.is_mock()))
+    return out
+
+
 # ------------------------------------------------------------------ practice sentences
 @app.get("/api/sentences")
-def sentences(request: Request, lang: str, user: str = "guest"):
+def sentences(request: Request, lang: str, user: str = "guest", unit: str | None = None):
     cfg = language(lang)
     if sarvam.is_mock():
         raise HTTPException(503, {"code": "info", "message": "Sentences are written live by Sarvam, so they are not in demo mode."})
     profile_now = _profile(user, lang)
-    targets = prof.pick_targets(profile_now, cfg["patterns"])[1] or set(cfg["patterns"][0]["sounds"])
+    targets = (set(_pattern(cfg, unit)["sounds"]) if unit
+               else prof.pick_targets(profile_now, cfg["patterns"])[1] or set(cfg["patterns"][0]["sounds"]))
     targets &= {s for w in cfg["words"] for s in w["sounds"]}
     key = ",".join(sorted(targets))
     with db() as con:
@@ -335,19 +553,6 @@ def sentences(request: Request, lang: str, user: str = "guest"):
         con.executemany("INSERT OR REPLACE INTO sentences VALUES (?,?,?,?)",
                         [(s["id"], lang, key, json.dumps(s, ensure_ascii=False)) for s in found])
     return found
-
-
-@app.post("/api/sentences/{sentence_id}/attempt")
-def sentence_attempt(sentence_id: str, request: Request, lang: str = Form(...), audio: UploadFile = File(...)):
-    with db() as con:
-        row = con.execute("SELECT body FROM sentences WHERE id=? AND lang=?", (sentence_id, lang)).fetchone()
-    if not row:
-        raise HTTPException(404, "unknown sentence")
-    blob = read_audio(audio)
-    guard.spend("attempt", request)
-    s = json.loads(row["body"])
-    transcript = sarvam.speech_to_text(blob, audio.filename or "", lang, s["text"])["transcript"]
-    return {"usable": bool(transcript.strip()), "words": sent.words_heard(s["text"], transcript, lang, s["practise"])}
 
 
 # ------------------------------------------------------------------ family summary (Sarvam chat)
@@ -437,12 +642,38 @@ def delete_my_data(user: str):
     for v in list_family_voices(user):
         _remove_voice(user, v["voice_id"])
     with db() as con:
-        con.execute("DELETE FROM attempts WHERE user=?", (user,))
-        con.execute("DELETE FROM summaries WHERE user=?", (user,))
-        con.execute("DELETE FROM checkins WHERE user=?", (user,))
+        for table in storage.PERSONAL:
+            con.execute(f"DELETE FROM {table} WHERE user=?", (user,))
+    care.forget(user)
     return {"ok": True}
 
 
 AUDIO.mkdir(exist_ok=True)
+
+
+def _view(user: str, lang: str) -> dict:
+    return {"profile": _profile(user, lang), "progress": _progress(user, lang)}
+
+
+def _demo_view(lang: str, seed: int, days_ago: int) -> dict:
+    """A made-up person for the therapist demo. Same rules as real results."""
+    cfg = language(lang)
+    rows = prof.relabel(sample.attempts(cfg, time.time() - days_ago * 86400, seed), cfg["patterns"])
+    return {"profile": _profile(sample.USER, lang, rows), "progress": _progress(sample.USER, lang, rows)}
+
+
+app.include_router(care.build(_view, _demo_view))
+
+
+@app.get("/therapist")
+def therapist_page():
+    return FileResponse(ROOT / "frontend" / "therapist.html")
+
+
+@app.get("/app")
+def app_page():
+    return FileResponse(ROOT / "frontend" / "app.html")
+
+
 app.mount("/audio", StaticFiles(directory=AUDIO), name="audio")
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

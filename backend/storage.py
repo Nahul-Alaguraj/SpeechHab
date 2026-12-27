@@ -24,6 +24,17 @@ CREATE TABLE IF NOT EXISTS usage (day TEXT, who TEXT, kind TEXT, n INTEGER, PRIM
 CREATE TABLE IF NOT EXISTS checkins (
     user TEXT, lang TEXT, session TEXT, mock INTEGER, skipped TEXT, done INTEGER, ts REAL,
     PRIMARY KEY (user, lang, session, mock));
+CREATE TABLE IF NOT EXISTS picks (user TEXT, lang TEXT, session TEXT, word_id TEXT, correct INTEGER, spoken INTEGER, ts REAL, mock INTEGER);
+CREATE TABLE IF NOT EXISTS lines (user TEXT, lang TEXT, session TEXT, kind TEXT, line TEXT, pace REAL, ts REAL, mock INTEGER);
+CREATE TABLE IF NOT EXISTS lessons (user TEXT, lang TEXT, session TEXT, unit TEXT, step TEXT, ts REAL, mock INTEGER,
+    PRIMARY KEY (user, lang, session));
+CREATE TABLE IF NOT EXISTS feels (user TEXT, lang TEXT, session TEXT, score INTEGER, note TEXT, ts REAL, mock INTEGER,
+    PRIMARY KEY (user, lang, session));
+CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, user TEXT, lang TEXT, expires REAL, created REAL);
+CREATE TABLE IF NOT EXISTS care (
+    id TEXT PRIMARY KEY, user TEXT, lang TEXT, code TEXT, status TEXT, expires REAL, therapist TEXT, name TEXT,
+    label TEXT, private TEXT, units TEXT, sessions INTEGER, note TEXT, planned REAL);
+CREATE TABLE IF NOT EXISTS care_log (therapist TEXT, link TEXT, action TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -64,6 +75,23 @@ def load_attempts(user: str, lang: str, mock: bool) -> list[dict]:
         rows = con.execute("SELECT * FROM attempts WHERE user=? AND lang=? AND COALESCE(mock, 0)=? ORDER BY ts",
                            (user, lang, int(mock))).fetchall()
     return [{**dict(r), "sounds": json.loads(r["sounds"]), "session": r["session"] or day_of(r["ts"])} for r in rows]
+
+
+PERSONAL = ("attempts", "summaries", "checkins", "picks", "lines", "lessons", "feels", "voices")
+
+
+def add(table: str, **row) -> None:
+    """Add one result now. `table` and the column names always come from our own code, never from a request."""
+    row = {**row, "ts": time.time()}
+    with db() as con:
+        con.execute(f"INSERT OR REPLACE INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+
+
+def rows(table: str, user: str, lang: str, mock: bool) -> list[dict]:
+    """Oldest first."""
+    with db() as con:
+        found = con.execute(f"SELECT * FROM {table} WHERE user=? AND lang=? AND mock=? ORDER BY ts", (user, lang, int(mock)))
+        return [dict(r) for r in found]
 
 
 def save_checkin(user: str, lang: str, session: str, mock: bool, skipped: list[str], done: bool) -> None:

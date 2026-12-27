@@ -1,8 +1,10 @@
 // Start-up, onboarding, Today, settings and family voice.
 import { cancelRecording, guide, postAudio, recordButton, speak, stopSpeaking, toWav } from "./audio.js";
-import { api, button, choices, closeSheets, forgetDevice, getJSON, go, guarded, h, helpButton, icon, langCfg, native, notice, onLeave, onboarded, query, save, screen, setOnboarded, sheet, show, showBanner, state } from "./core.js";
+import { api, button, choices, closeSheets, forgetDevice, getJSON, go, guarded, h, helpButton, icon, langCfg, mascot, native, notice, onLeave, onboarded, pct, query, save, screen, setOnboarded, sheet, show, showBanner, state } from "./core.js";
 import "./game.js";
 import "./extras.js";
+import "./games.js";
+import { request } from "./people.js";
 import "./results.js";
 
 function applyLook() {
@@ -33,61 +35,109 @@ function step(n) {
 }
 
 // ------------------------------------------------------------ Today
+const STEP = {
+  listen: { icon: "ear", title: "Listen", sub: "Hear a word and pick it", open: (unit) => go("pick", { unit }) },
+  words: { icon: "mic", title: "Words", sub: "Say words with this sound", open: (unit) => go("practice", { unit, step: "words" }) },
+  sentences: { icon: "text", title: "Sentences", sub: "Use it in a sentence", open: (unit) => go("sentences", { unit }) },
+  check: { icon: "check", title: "Short re-check", sub: "See how it sounds now", open: (unit) => go("practice", { unit, step: "check" }) },
+};
+const STATE = { done: "Done", next: "Up next", later: "Skip ahead" };
+
+/** One sound pattern with its ladder of short lessons. Everything can be opened: "later" is only a suggestion. */
+function unitCard(u, open) {
+  return h("details.unit", { open }, h("summary", {}, h("span.unit-title", {}, h("strong", {}, u.label), " ", native("small", u.example)), h("span.level", {}, `Level ${u.level} of 5`)),
+    u.uncertain && h("p.small", {}, "Good to practise, but we cannot hear this difference reliably, so we do not judge it."),
+    h("ol.steps", {}, u.steps.map((s) => h(`li.${s.state}`, {}, h("button.stepbtn", { type: "button", onclick: () => STEP[s.id].open(u.id) },
+      h("span.node", {}, icon(s.state === "done" ? "check" : STEP[s.id].icon)), h("span", {}, h("span.tile-title", {}, STEP[s.id].title), h("small", {}, STEP[s.id].sub)), h("span.state", {}, STATE[s.state]))))));
+}
+
+/** Today's minutes against the goal the person chose. Falling short is never mentioned. */
+function goalRing(seconds) {
+  const minutes = Math.floor(seconds / 60), part = Math.min(1, seconds / 60 / state.minutes);
+  return h("div.goal", {}, h("span.ring", { style: `--part:${part}`, "aria-hidden": "true" }, part >= 1 ? icon("check") : String(minutes)),
+    h("span", {}, h("strong", {}, part >= 1 ? "Today's goal is done" : `${minutes} of ${state.minutes} minutes today`), h("small", {}, "You choose the goal in Settings")));
+}
+
+function howPointsWork() {
+  sheet("Points and levels", [h("p.lead", {}, "You get 5 points for every try and 20 for a finished lesson. It does not matter if a try was clear or not."),
+    h("p.lead", {}, "A level goes up when you finish 2 lessons, then 5 lessons. It also goes up when the sound is clear 7 times out of 10, then 8 out of 10, with enough tries to be sure."),
+    h("p.lead", {}, "Nothing is ever taken away for resting.")]);
+}
+
 screen("home", async () => {
   state.sample = false;
-  const [p, week] = await Promise.all([getJSON("/api/profile?" + query()), getJSON("/api/progress?" + query())]);
+  const p = await getJSON("/api/path?" + query());
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const checkin = !p.checked_in;
   const open = p.checkin_open; // stopped part-way: carry on instead of starting over
-  const tile = (ic, label, sub, target) => h("button.tile", { type: "button", onclick: () => go(target) },
-    icon(ic), h("span.tile-title", {}, label), h("span.small", {}, sub));
+  const recap = new Date().getDay() === 0 && p.recap; // Sundays only
   show([
-    h("header.bar", {}, h("span.brand", {}, h("img", { src: "icon.svg", alt: "", width: 36, height: 36 }), "SpeechHab"),
+    h("header.bar", {}, h("span.brand", {}, h("img", { src: "/icon.svg", alt: "", width: 36, height: 36 }), "SpeechHab"),
       h("span.right", {}, helpButton(guide), h("button.link", { type: "button", onclick: settings }, icon("settings"), "Settings"))),
-    h("h1", {}, hello),
-    h("p.lead", {}, checkin ? (open ? "Your check-in is waiting where you stopped." : "Let us find out which sounds to practise.") : p.focus.length ? `Today: ${p.focus.join(", ")}. About ${state.minutes} minutes.` : `Today: a relaxed mix. About ${state.minutes} minutes.`),
-    h("button.hero", { type: "button", onclick: () => (checkin ? go("checkin", open) : go("practice")) }, h("span.hero-icon", {}, icon(checkin ? "ear" : "mic")),
-      h("span", {}, h("span.hero-title", {}, checkin ? (open ? "Continue check-in" : "Start check-in") : "Start today's session"),
-        h("span.hero-sub", {}, checkin ? (open ? "Your answers so far are saved." : "About 5 minutes. No right or wrong.") : "Listen, say it, see each sound")), icon("next")),
-    h("section.block", {}, h("h2", {}, "This week"), h("ol.week", {}, week.week.map((d) => h(`li${d.practised ? ".on" : ""}`, {},
-      h("span", {}, new Date(d.day + "T00:00").toLocaleDateString("en-IN", { weekday: "short" })),
-      h("span.dot", {}, d.practised ? icon("check") : ""), h("span.sr", {}, d.practised ? "practised" : "rest day")))),
-    h("p.small", {}, "Rest days are part of practice.")),
-    h("section.block", {}, h("h2", {}, "More"), h("div.tiles", {},
-      langCfg().pairs && tile("ear", "Which Word?", "A listening game", "pairs"), tile("text", "Sentences", "With your sounds", "sentences"),
-      tile("map", "My sounds", "Your sound map", "sounds"), tile("chart", "Progress", "And family summary", "progress"),
-      tile("heart", "Family voice", "Hear someone you love", "voice"))),
-    h("div.center", {}, checkin ? button("link", null, "Practise without a check-in", () => go("practice")) : button("link", "again", open ? "Finish the check-in" : "Do the check-in again", () => go("checkin", open))),
-    h("p.center.small", {}, h("a", { href: "privacy.html" }, "Privacy")),
-  ], "This is your page for today. The big button starts the next step. Settings has language, session length and text size.");
+    h("div.greet", {}, mascot("hello"), h("div", {}, h("h1", {}, hello),
+      h("p.lead", {}, checkin ? (open ? "Your check-in is waiting where you stopped." : "Let us find out which sounds to practise.") : p.focus.length ? `Today: ${p.focus.join(", ")}.` : "Today: a relaxed mix."))),
+    p.requests.map((r) => request(r, () => go("home", undefined, true))),
+    p.plan && h("section.block.card", {}, h("h2", {}, `From ${p.plan.name}`), p.plan.note && h("p.lead", {}, p.plan.note),
+      h("p.note", {}, `Aim for ${p.plan.sessions} short sessions this week, if you can.`),
+      p.plan.units.length ? h("div.actions", {}, p.units.filter((u) => p.plan.units.includes(u.id)).map((u) => button("secondary", "mic", u.label, () => go("practice", { unit: u.id, step: "words" })))) : null),
+    h("div.columns", {}, h("div", {},
+      h("button.hero", { type: "button", onclick: () => (checkin ? go("checkin", open) : go("practice")) }, h("span.hero-icon", {}, icon(checkin ? "ear" : "mic")),
+        h("span", {}, h("span.hero-title", {}, checkin ? (open ? "Continue check-in" : "Start check-in") : "Start today's session"),
+          h("span.hero-sub", {}, checkin ? (open ? "Your answers so far are saved." : "About 5 minutes. No right or wrong.") : `Listen, say it, see each sound. About ${state.minutes} minutes.`)), icon("next")),
+      h("div.center", {}, checkin ? button("link", null, "Practise without a check-in", () => go("practice")) : button("link", "again", open ? "Finish the check-in" : "Do the check-in again", () => go("checkin", open))),
+      h("section.block.card", {}, goalRing(p.seconds_today), h("p.points", {}, icon("star"), h("strong", {}, `${p.xp} points`), h("button.link", { type: "button", onclick: howPointsWork }, "How points work"))),
+      recap && h("section.block.card", {}, h("h2", {}, "Your week"), h("p.lead", {}, `${recap.sessions === 1 ? "1 session" : `${recap.sessions} sessions`}, about ${recap.minutes} min, ${recap.tries} tries.`),
+        recap.better && h("p.lead", {}, `${recap.better.label}: ${pct(recap.better.before)} clear at your first check-in, ${pct(recap.better.now)} now.`))),
+    h("section.block.path", {}, h("h2", {}, "Your path"), h("p.note", {}, checkin ? "After the check-in, the sounds to work on come first." : "The sounds to work on come first. Open any of them."),
+      p.units.map((u, i) => unitCard(u, i === 0)))),
+    h("p.center.small", {}, h("a", { href: "/privacy.html" }, "Privacy")),
+  ], "This is your page for today. The big button starts the next step. Your path below has short lessons for each sound. Settings has language, daily goal and text size.");
 });
 
 // ------------------------------------------------------------ settings
 function settings() {
   const body = h("div");
+  const remindAt = h("input", { type: "time", id: "remind-at", value: "18:00" });
   const set = (key) => (v) => { save(key, v); applyLook(); draw(); };
   const toggle = (label, sub, key) => h("label.switch", {}, h("input", { type: "checkbox", checked: state[key], onchange: (e) => { save(key, e.target.checked); applyLook(); } }),
     h("span", {}, label, h("small", {}, sub)));
   const draw = () => body.replaceChildren(
     h("h3", {}, "Language"), pickLanguage(draw),
-    h("h3", {}, "Session length"), choices("Session length", [3, 5, 10].map((m) => ({ value: m, label: `${m} min` })), state.minutes, set("minutes")),
+    h("h3", {}, "Daily goal"), choices("Daily goal", [3, 5, 10].map((m) => ({ value: m, label: `${m} min` })), state.minutes, set("minutes")),
     h("h3", {}, "Text size"), choices("Text size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]].map(([value, label]) => ({ value, label })), state.size, set("size")),
     toggle("Voice guide", "Prompts are also spoken aloud", "guide"), toggle("High contrast", "Darker text and stronger lines", "contrast"),
-    h("h3", {}, "Your data"), h("p.small", {}, h("a", { href: "privacy.html" }, "What we keep, and what we do not")),
+    h("h3", {}, "Daily reminder"), h("p.small", {}, "Adds a gentle daily reminder to your phone's own calendar. We send no notifications."),
+    h("label.field", { for: "remind-at" }, "Time"), remindAt, button("ghost", null, "Add to my calendar", () => reminder(remindAt.value)),
+    installPrompt ? button("ghost", "down", "Install the app", async () => { installPrompt.prompt(); installPrompt = null; draw(); })
+      : h("p.small", {}, "To keep SpeechHab on your home screen, open your browser's menu and choose Add to Home Screen."),
+    h("h3", {}, "Your data"), h("p.small", {}, h("a", { href: "/privacy.html" }, "What we keep, and what we do not")),
     button("ghost", "trash", "Delete all my data", confirmDelete));
   draw();
   sheet("Settings", body, { onClose: () => go("home", undefined, true) });
 }
 
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
+
+/** A calendar file works on every phone, without asking for notification permission. */
+function reminder(time) {
+  const at = (time || "18:00").replace(":", "") + "00";
+  const day = new Date().toLocaleDateString("en-CA").replaceAll("-", "");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SpeechHab//EN", "BEGIN:VEVENT", `UID:${Date.now()}@speechhab`, `DTSTAMP:${day}T000000Z`, `DTSTART:${day}T${at}`,
+    "DURATION:PT10M", "RRULE:FREQ=DAILY", "SUMMARY:A few minutes of SpeechHab, if you feel like it", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:SpeechHab", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const link = h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "speechhab.ics" });
+  link.click();
+}
+
 function confirmDelete() {
   closeSheets();
-  sheet("Delete all your data?", [h("p.lead", {}, "This removes your results, summaries and saved family voices. It cannot be undone."),
+  sheet("Delete all your data?", [h("p.lead", {}, "This removes your results, notes, summaries and saved family voices. It cannot be undone."),
     h("div.actions", {}, button("primary", null, "Keep my data", closeSheets),
       button("danger", "trash", "Delete everything", guarded(async () => {
         await api("/api/my-data?" + new URLSearchParams({ user: state.user }), { method: "DELETE" });
         forgetDevice();
-        location.replace("/");
+        location.replace("/app");
       })))]);
 }
 
@@ -126,7 +176,7 @@ screen("voice", async () => {
   const option = (id, label, sub) => h("div.voice", {}, h("button.chip", { type: "button", "aria-pressed": String(state.familyVoice === id), onclick: () => { save("familyVoice", id); go("voice", undefined, true); } },
     state.familyVoice === id && icon("check"), label), h("span.small", {}, sub),
   id && button("link", "trash", "Delete", () => removeVoice(id, label)));
-  show([h("header.bar", {}, button("link", "back", "Back", () => go("home")), h("span"), helpButton(guide)), h("h1", {}, "Family voice"),
+  show([h("header.bar", {}, button("link", "back", "Back", () => go("games")), h("span"), helpButton(guide)), h("h1", {}, "Family voice"),
     h("p.lead", {}, "Hear practice words in the voice of someone you know."),
     h("section.block", {}, h("h2", {}, "Voice for practice words"), option("", "Standard voice", "Made by Sarvam"), mine.map((v) => option(v.voice_id, v.name, langCfg().label)),
       mine.length ? h("p.small", {}, "A copied voice can say a sound differently. For learning a new sound, the standard voice is checked.") : null),
@@ -155,7 +205,11 @@ async function start() {
   state.demo = state.cfg.mock || state.cfg.limited;
   if (state.cfg.mock) showBanner("Demo mode: no Sarvam key is set, so attempts are simulated.");
   else if (state.cfg.limited) showBanner("Today's free practice limit is reached. This is demo mode: attempts are simulated. Your saved results are safe and come back tomorrow.");
-  await go(onboarded() ? "home" : "welcome", undefined, true);
+  if (new URLSearchParams(location.search).has("sample")) { // "See sample progress" on the front page
+    state.sample = true;
+    history.replaceState(null, "", "/app");
+    await go("progress", undefined, true);
+  } else await go(onboarded() ? "home" : "welcome", undefined, true);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 start().catch((e) => show([h("h1", {}, "We could not start"), h("p.lead", {}, e.message), button("primary", "again", "Try again", () => location.reload())], ""));

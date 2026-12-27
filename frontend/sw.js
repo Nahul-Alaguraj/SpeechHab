@@ -1,7 +1,7 @@
 // Keeps the app and its checked word recordings for weak connections. Personal results are never cached.
-const CACHE = "speechhab-2";
+const CACHE = "speechhab-3";
 // Saved on the first visit, so losing the connection shows our own message and not a browser error.
-const SHELL = ["/", "/styles.css", "/icon.svg", "/js/main.js", "/js/core.js", "/js/audio.js", "/js/game.js", "/js/extras.js", "/js/results.js"];
+const SHELL = ["/app", "/styles.css", "/icon.svg", "/js/main.js", "/js/core.js", "/js/audio.js", "/js/game.js", "/js/extras.js", "/js/games.js", "/js/people.js", "/js/results.js"];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -13,7 +13,7 @@ self.addEventListener("activate", (e) => e.waitUntil(
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   const mine = url.origin === location.origin;
-  if (e.request.method !== "GET" || !mine || url.pathname.startsWith("/api/") || url.pathname === "/report" || url.pathname === "/health") return;
+  if (e.request.method !== "GET" || !mine || url.pathname.startsWith("/api/") || url.pathname === "/report" || url.pathname === "/therapist" || url.pathname === "/health") return;
   const keep = async (r) => {
     if (r.status === 200) (await caches.open(CACHE)).put(e.request, r.clone());
     return r;

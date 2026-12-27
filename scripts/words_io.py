@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parent.parent / "data" / "words.json"
-ONE_PER_LINE = {"words", "pairs", "patterns", "chart"}
+ONE_PER_LINE = {"words", "pairs", "patterns", "chart", "shows"}
 
 
 def load() -> dict:

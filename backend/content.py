@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from .phonemes import graphemes, phonemize, register_english, register_language
-from .scoring import register_accepted
+from .profile import is_unsure
+from .scoring import register_accepted, register_unsure
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -21,6 +22,8 @@ def _load() -> tuple[dict, dict]:
     words: dict[str, dict] = {}
     for lang, cfg in content.items():
         register_accepted(lang, cfg.get("accepted", {}))
+        shaky = [p for p in cfg.get("patterns", []) if p.get("uncertain")]
+        register_unsure(lang, lambda e, h, shaky=shaky: any(is_unsure(p, e, h) for p in shaky))
         register_language(lang, cfg.get("spoken", {}), cfg.get("letters", {}))
         for text, phones in cfg.get("lexicon", {}).items():  # likely mishearings, so they can be scored
             register_english(text, phones)

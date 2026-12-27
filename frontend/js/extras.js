@@ -1,11 +1,9 @@
 // Which Word? and practice sentences.
-import { cancelRecording, guide, postAudio, preload, recordButton, speak, speakWord, stopSpeaking } from "./audio.js";
-import { button, getJSON, go, guarded, h, helpButton, icon, native, onLeave, query, screen, sheet, show, state } from "./core.js";
+import { guide, postAudio, preload, recordButton, speak, speakWord, stopSpeaking } from "./audio.js";
+import { button, getJSON, go, guarded, h, icon, native, onLeave, query, screen, sheet, show, state } from "./core.js";
 import { letterRow, quietError } from "./game.js";
+import { stopAll, top } from "./games.js";
 
-const top = (title, step) => [h("header.bar", {}, button("link", "close", "Rest", () => go("home")), h("span.step", {}, step), helpButton(guide)),
-  h("h1.small-title", {}, title)];
-const stopAll = () => { cancelRecording(); stopSpeaking(); };
 
 // ------------------------------------------------------------ Which Word?
 let round = null;
@@ -69,15 +67,17 @@ function finished() {
 }
 
 // ------------------------------------------------------------ sentences
-screen("sentences", async () => {
+const lessonOf = (run) => run.unit && { unit: run.unit, step: "sentences" };
+screen("sentences", async ({ unit: chosen } = {}) => {
   show([...top("Sentences", ""), h("p.lead", { role: "status" }, "Sarvam is writing sentences with your sounds. We check each one…")], "");
   onLeave(stopAll);
   let list;
-  try { list = await getJSON("/api/sentences?" + query()); } catch (e) { await go("home", undefined, true); throw e; }
-  sentence(list, 0);
+  try { list = await getJSON("/api/sentences?" + query(chosen ? { unit: chosen } : {})); } catch (e) { await go("home", undefined, true); throw e; }
+  const run = { session: `sentence-${Date.now()}`, tried: 0, unit: chosen };
+  sentence(list, 0, run);
 });
 
-function sentence(list, at) {
+function sentence(list, at, run) {
   const s = list[at];
   const words = s.text.split(/\s+/);
   const bare = (w) => w.replace(/[\p{P}\p{S}]/gu, "");
@@ -96,12 +96,13 @@ function sentence(list, at) {
     recordButton({
       seconds: 12, onError: quietError(() => go("home")),
       onBlob: async (blob) => {
-        const res = await postAudio(`/api/sentences/${s.id}/attempt`, { lang: state.lang }, blob);
+        const res = await postAudio("/api/line", { user: state.user, lang: state.lang, session: run.session, line: s.id, kind: "sentence" }, blob);
         if (!res.usable) { out.textContent = "We could not hear that clearly. Please try again."; return; }
         fill(res.words);
+        run.tried += 1;
         out.textContent = res.words.every((w) => w.ok) ? "Every word came through." : "Some words were not clear. Listen and try again, or go on.";
       },
     }), out,
-    h("div.center", {}, button("primary", "next", last ? "Finish" : "Next sentence", () => { stopAll(); if (last) go("home"); else sentence(list, at + 1); }))],
+    h("div.center", {}, button("primary", "next", last ? "Finish" : "Next sentence", () => { stopAll(); if (!last) return sentence(list, at + 1, run); return go("done", { summary: run.tried ? "You practised whole sentences today." : "", session: run.tried && run.session, lesson: lessonOf(run) }, true); }))],
   "Listen to the sentence, then say it. You will see which words came through. Sentences do not change your sound results.");
 }

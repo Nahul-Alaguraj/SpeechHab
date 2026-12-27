@@ -135,14 +135,17 @@ def text_to_speech(text: str, lang: str, pace: float = 1.0, voice_id: str | None
 
 
 # ------------------------------------------------------------------ STT
-def speech_to_text(audio: bytes, filename: str, lang: str, mock_transcript: str | None = None) -> dict:
-    """Verbatim transcription with Saaras. Audio must be at most 30 seconds."""
+def speech_to_text(audio: bytes, filename: str, lang: str, mock_transcript: str | None = None, timing: bool = False) -> dict:
+    """Verbatim transcription with Saaras. Audio must be at most 30 seconds. `timing` adds start and end per word."""
     if is_mock():
-        return {"transcript": mock_transcript or "", "language_code": lang, "mock": True}
+        return {"transcript": mock_transcript or "", "language_code": lang, "mock": True, "words": []}
     files = {"file": _audio_part(filename or "audio.webm", audio)}
     data = {"model": "saaras:v4", "mode": "verbatim", "language_code": lang}
+    if timing:
+        data["timestamp_granularity"] = "word"
     out = _request("speech to text", "POST", "/speech-to-text", files=files, data=data)
-    return {"transcript": out.get("transcript", ""), "language_code": out.get("language_code", lang), "mock": False}
+    return {"transcript": out.get("transcript", ""), "language_code": out.get("language_code", lang), "mock": False,
+            "words": out.get("words") or []}
 
 
 # ------------------------------------------------------------------ Chat
