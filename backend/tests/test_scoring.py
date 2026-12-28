@@ -1,5 +1,8 @@
 from backend import scoring
-from backend.phonemes import phonemize, register_english
+import pytest
+
+import backend.content  # noqa: F401  (loads the letter tables from data/words.json)
+from backend.phonemes import letter_for, phonemize, register_english
 from backend.scoring import score_attempt
 
 
@@ -87,3 +90,20 @@ def test_accepted_variant_is_not_an_error(monkeypatch):
 
 def test_nukta_letters_match_in_both_unicode_forms():
     assert phonemize("पे\u095c", "hi-IN") == phonemize("पे\u0921\u093c", "hi-IN") == ["p", "eː", "ɽ"]
+
+
+# Languages whose letter table comes from data/words.json.
+@pytest.mark.parametrize("lang,right,wrong,expected,heard", [
+    ("te-IN", "కళ", "కల", "ɭ", "l"), ("kn-IN", "ಹುಳಿ", "ಹುಲಿ", "ɭ", "l"),
+    ("ml-IN", "മഴ", "മല", "ɻ", "l"), ("mr-IN", "फळ", "पळ", "pʰ", "p"),
+])
+def test_new_languages_point_at_the_sound_that_changed(lang, right, wrong, expected, heard):
+    assert score_attempt(right, right + ".", lang)["perfect"]
+    problem = score_attempt(right, wrong, lang)["first_problem"]
+    assert (problem["expected"], problem["heard"]) == (expected, heard)
+    assert letter_for(expected, lang) in right
+
+
+def test_two_spellings_of_the_same_sounds_are_equal():
+    assert score_attempt("నీళ్ళు", "నీళ్లు", "te-IN")["perfect"]
+    assert score_attempt("പാൽ", "പാല്\u200d", "ml-IN")["perfect"]  # older way to type the final letter

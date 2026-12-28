@@ -75,11 +75,11 @@ def test_pace_needs_enough_words_and_a_personal_baseline():
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_script_line_is_short_and_in_the_right_script(lang):
-    from backend.sentences import SCRIPT
+    from backend.phonemes import script_name
     import unicodedata
     for line in games.show_lines(main.CONTENT[lang], lang):
         assert 2 <= len(games.clean_words(line["text"], lang)) <= 8
-        assert all(unicodedata.name(c).startswith(SCRIPT[lang[:2]]) for c in line["text"] if unicodedata.category(c)[0] in "LM")
+        assert all(unicodedata.name(c).startswith(script_name(lang)) for c in line["text"] if unicodedata.category(c)[0] in "LM")
 
 
 # ------------------------------------------------------------ API

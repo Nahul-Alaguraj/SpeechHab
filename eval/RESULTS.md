@@ -132,6 +132,40 @@ This is why the Tamil and English check-ins are labelled as early versions in th
 Rejected: टीन, डाल, வழி, மணம், vest, vet, wary. They mostly came back as the other word of their pair.
 First-try numbers are from the first run; two words were replaced and one was added after it.
 
+## Telugu, Kannada, Malayalam and Marathi
+
+Measured on Dec 28 in the same way, with the same 3 computer voices. The pairs are in `data/words.json`.
+
+| Language | Correct speech fully clear, all words tested | Words kept | Words that got a checked clip |
+|---|---|---|---|
+| Telugu | 66% (63/96) | 28 | 32 of 34 |
+| Kannada | 77% (95/123) | 40 | 41 of 42 |
+| Malayalam | 65% (70/108) | 34 | 36 of 38 |
+| Marathi | 86% (111/129) | 43 | 43 of 45 |
+
+Words without a checked clip were removed before the first column was measured. Words that were flagged every time were
+removed after it, unless a word pair needs them.
+
+| Contrast | Clips | Errors detected | False alarm on that sound |
+|---|---|---|---|
+| te voicing | 6 | 100% (6/6) | 17% (1/6) |
+| te ల vs ళ | 6 | 83% (5/6) | 33% (2/6) |
+| te ర vs ల | 6 | 83% (5/6) | 17% (1/6) |
+| kn ಲ vs ಳ | 18 | 89% (16/18) | 17% (3/18) |
+| kn ರ vs ಲ | 6 | 100% (6/6) | 0% (0/6) |
+| kn voicing | 6 | 100% (6/6) | 0% (0/6) |
+| ml ഴ vs ല | 6 | 83% (5/6) | 33% (2/6) |
+| ml ല vs ള | 12 | 58% (7/12) | 42% (5/12) |
+| ml ര vs ല | 6 | 100% (6/6) | 0% (0/6) |
+| mr aspiration | 6 | 100% (6/6) | 0% (0/6) |
+| mr voicing | 12 | 100% (12/12) | 0% (0/12) |
+| mr ल vs ळ | 6 | 100% (6/6) | 33% (2/6) |
+| ALL | 96 | 90% (86/96) | 17% (16/96) |
+
+Malayalam ല vs ള is close to guessing, so after this test the app says "not sure" for it. Only pairs whose words both got
+a checked clip are in the table, which makes it an easier test than the one at the top. Curled-back against dental sounds were
+not tested here. They are treated as "not sure", as in Hindi.
+
 ## Measure your own recordings
 
 Say each word of a pair, and save it as `eval/audio/human/<pair id>__<0 or 1>__<speaker>.webm`, where 0 or 1 is the word

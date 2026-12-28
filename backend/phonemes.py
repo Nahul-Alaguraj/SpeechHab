@@ -8,6 +8,7 @@ Known simplifications (documented so nobody over-claims):
 - Hindi: only the word-final inherent "a" is dropped. Medial schwa deletion is not modelled.
 - Tamil: stops are not voiced by position (the letter க is always "k").
 - English: only words in the content lexicon get phonemes; anything else falls back to letters.
+- Other Indian languages bring their own letter table in data/words.json. Sounds that change with position are not modelled.
 """
 from __future__ import annotations
 
@@ -129,6 +130,51 @@ def _tamil_units(word: str) -> list[Unit]:
     return _abugida_units(word, TA_CONS, TA_VOWELS, TA_MATRAS, PULLI)
 
 
+# ---------------------------------------------------------------- other Indian scripts, from data
+_SCRIPTS: dict[str, dict] = {}  # {"te": {"name", "cons", "vowels", "signs", "virama", "marks", "respell"}}
+
+
+def register_script(lang: str, script: dict | str) -> None:
+    """A letter table such as {"consonants": "క=k గ=g", ...}, or "hi" to share the Hindi rules (Marathi does)."""
+    if isinstance(script, str):
+        _SCRIPTS[_code(lang)] = {"like": script}
+        return
+
+    def table(spec: str) -> dict[str, str]:
+        return {unicodedata.normalize("NFC", k): v for k, v in (part.split("=") for part in spec.split())}
+    _SCRIPTS[_code(lang)] = {
+        "name": script["name"], "cons": table(script["consonants"]), "vowels": table(script["vowels"]),
+        "signs": table(script["signs"]), "marks": table(script["marks"]), "virama": script["virama"],
+        "respell": script.get("respell", {})}
+
+
+def _base(lang: str) -> str:
+    code = _code(lang)
+    return _SCRIPTS.get(code, {}).get("like", code)
+
+
+def script_name(lang: str) -> str:
+    """The Unicode name of the script, for checking that text is really written in it."""
+    base = _base(lang)
+    return {"hi": "DEVANAGARI", "ta": "TAMIL", "en": "LATIN"}.get(base) or _SCRIPTS[base]["name"]
+
+
+def _data_units(word: str, script: dict) -> list[Unit]:
+    word = unicodedata.normalize("NFC", word)
+    for spelling, usual in script["respell"].items():  # two accepted spellings of the same sounds
+        word = word.replace(spelling, usual)
+    return _abugida_units(word, script["cons"], script["vowels"], script["signs"], script["virama"],
+                          special=script["marks"], join_conjuncts=True)
+
+
+def _tables(lang: str) -> tuple[dict, ...]:
+    """Letter tables, consonants first."""
+    base = _base(lang)
+    if base in _SCRIPTS:
+        return tuple(_SCRIPTS[base][k] for k in ("cons", "vowels", "marks"))
+    return {"hi": (HI_CONS, HI_VOWELS), "ta": (TA_CONS, TA_VOWELS)}.get(base, ())
+
+
 # ---------------------------------------------------------------- English
 _ENGLISH: dict[str, list[Unit]] = {}
 
@@ -175,7 +221,12 @@ def is_known_text(text: str, lang: str) -> bool:
 
 def graphemes(text: str, lang: str) -> list[dict]:
     """Written units with their sounds, for showing which letter was off."""
-    split = {"hi": _hindi_units, "ta": _tamil_units}.get(_code(lang), _english_units)
+    base = _base(lang)
+    if base in _SCRIPTS:
+        def split(word: str) -> list[Unit]:
+            return _data_units(word, _SCRIPTS[base])
+    else:
+        split = {"hi": _hindi_units, "ta": _tamil_units}.get(base, _english_units)
     return [{"text": t, "phonemes": list(p)} for word in clean_words(text, lang) for t, p in split(word)]
 
 
@@ -188,14 +239,12 @@ def letter_for(sound: str, lang: str) -> str:
     named = _LETTERS.get(lang, {})
     if sound in named:
         return named[sound]
-    tables = {"hi": (HI_CONS, HI_VOWELS), "ta": (TA_CONS, TA_VOWELS)}.get(_code(lang), ())
-    return next((k for t in tables for k, v in t.items() if v == sound), sound)
+    return next((k for t in _tables(lang) for k, v in t.items() if v == sound), sound)
 
 
 def sound_of(letter: str, lang: str) -> str | None:
     """The consonant sound of a single letter (ख -> kʰ)."""
-    table = {"hi": HI_CONS, "ta": TA_CONS}.get(_code(lang), {})
-    return table.get(unicodedata.normalize("NFC", letter))
+    return next(iter(_tables(lang)), {}).get(unicodedata.normalize("NFC", letter))
 
 
 # ---------------------------------------------------------------- features

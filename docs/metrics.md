@@ -8,7 +8,7 @@ Everything on screen is worked out from saved tries. Demo data goes through the 
 |---|---|
 | **Try** | One finished recording that could be understood, one whole line, or one tapped answer. Silence, noise and unrelated words are not saved. |
 | **Clear** | The sound we expected is the sound the recogniser's spelling gives, or an accepted regional variant. |
-| **Not sure** | Only a difference we cannot hear reliably was found (डाल / दाल, v / w, English th). It is left out of every percentage. |
+| **Not sure** | Only a difference we cannot hear reliably was found (डाल / दाल, v / w, English th, Malayalam ല / ള). It is left out of every percentage. |
 | **Accuracy of a sound** | Clear tries out of the last 12. Nothing is said before 3 tries. |
 | **Needs work** | Under 70%. |
 | **Clear (status)** | 80% or more in each of the last two sessions. |

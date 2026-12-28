@@ -73,7 +73,16 @@ export async function api(path, opts = {}) {
   if (detail && detail.code === "login") location.assign("/login" + (location.pathname === "/therapist" ? "?next=/therapist" : "")); // the login ran out
   throw new ApiError(message, detail && detail.code);
 }
-export const getJSON = async (path, opts) => (await api(path, opts)).json();
+let visit = 0; // goes up each time a screen is opened
+/** For filling a screen. If the person has moved on by the time it arrives, it never resolves, so it cannot replace the new screen. */
+export async function getJSON(path, opts) {
+  const mine = visit;
+  try {
+    const data = await (await api(path, opts)).json();
+    if (mine === visit) return data;
+  } catch (e) { if (mine === visit) throw e; }
+  return new Promise(() => {});
+}
 export const sendJSON = (path, body, method = "POST") =>
   api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -151,7 +160,7 @@ export const native = (spec, text, lang = state.lang) => h(spec, { lang: lang.sp
 export function choices(label, items, selected, onPick) {
   return h("div.chips", { role: "group", "aria-label": label }, items.map((it) =>
     h("button.chip", { type: "button", "aria-pressed": String(it.value === selected), onclick: () => onPick(it.value) },
-      it.value === selected && icon("check"), it.lang ? native("span", it.label, it.lang) : it.label)));
+      it.value === selected && icon("check"), it.lang ? native("span", it.label, it.lang) : it.label, it.tag && h("small", {}, ` ${it.tag}`))));
 }
 
 /** Bottom sheet. Escape or the close button always works. Returns {close}. */
@@ -212,6 +221,7 @@ function drawTabs(name) {
 }
 
 export async function go(name, params, replace = false) {
+  visit += 1;
   if (leave) { const fn = leave; leave = null; fn(); }
   closeSheets();
   drawTabs(name);

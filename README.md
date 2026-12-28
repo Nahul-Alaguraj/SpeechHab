@@ -4,7 +4,7 @@
 
 # SpeechHab
 
-**Short, calm speech practice on your phone, in हिन्दी, தமிழ் and English.**
+**Short, calm speech practice on your phone, in हिन्दी, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം, मराठी and English.**
 
 Say a word. See which letter was off, and how to fix it.
 
@@ -51,12 +51,27 @@ No API key? It still runs, in demo mode.
 | **Which Word?** | A listening game with words that sound alike, such as फल and पल. |
 | **Sentences** | Written for the sounds you are practising, with Roman script and meaning. |
 | **Family voice** | Hear practice words in the voice of someone you know, with their consent. |
-| **For the family** | A plain-language summary in English, Hindi or Tamil, and a one-page report to print or share with a read-only link that expires. |
+| **For the family** | A plain-language summary in any of the app's languages, and a one-page report to print or share with a read-only link that expires. |
 | **For therapists** | See practice between sessions and set the sounds for the week. They see nothing until the person says yes. Try it with made-up people at `/therapist?demo`. |
 | **Account, if you want one** | Practise without signing up. An account keeps your results and opens them on any device, and what you practised before signing up can come with you. |
 | **Your data** | Session log, how each session felt, a CSV download, and a calendar reminder. |
 
 **Made to be easy to use:** large buttons, a voice guide, three text sizes, high contrast, icons that always have a label, and help on every app screen. An automated accessibility check (axe-core, WCAG 2.2 AA rules) finds no problems on the screens we tested, in the standard and high-contrast looks. You can skip or rest at any time.
+
+## Languages
+
+| Language | Stage | Words | Correct computer speech scored fully clear |
+|---|---|:---:|:---:|
+| Hindi | Full | 68 | 87% |
+| Marathi | Beta | 43 | 86% |
+| Kannada | Beta | 40 | 77% |
+| English | Beta | 41 | 69% |
+| Telugu | Beta | 28 | 66% |
+| Malayalam | Beta | 34 | 65% |
+| Tamil | Beta | 44 | 64% |
+
+Every language has the check-in, the sound map, the learning path and the games. A language is data, not code: its letter table, words and
+scripts live in [`data/words.json`](data/words.json). No word list has been reviewed by a native-speaking linguist yet.
 
 ## Built with Sarvam
 
@@ -66,7 +81,7 @@ No API key? It still runs, in demo mode.
 | **Bulbul** text to speech | Says the model words, prompts and summaries |
 | **Sarvam chat model** | Writes practice sentences and family summaries |
 | **Voice cloning** (beta) | Family voice |
-| **Transliteration** | Roman script, for people who speak a language but do not read its script |
+| **Transliteration** | Roman script, for people who speak a language but do not read its script. Shown only when our letter rules agree with it |
 | **Translation** | Shows what a sentence means |
 
 Every call is in [`backend/sarvam_client.py`](backend/sarvam_client.py).
@@ -103,9 +118,10 @@ We measured it, and we show the weak spots too. This is from 72 **computer-voice
 | Both must agree | 57% | 10%, and 35% "not sure" |
 
 - **Good at:** puff of air (फ / प), voice on or off (ब / प), र / ल, स / श, and short or long i.
-- **Cannot hear:** डाल / दाल and v / w, where it did no better than guessing. The app now says "not sure" instead. Leaving those out, it caught 53 of 54 wrong sounds and flagged 9 of 54 correct ones.
+- **Cannot hear:** डाल / दाल, v / w, and Malayalam ല / ള, where it did little or no better than guessing. The app now says "not sure" instead. Leaving those out, it caught 53 of 54 wrong sounds and flagged 9 of 54 correct ones.
 - The version where both must agree has fewer false alarms, but misses many real mistakes and needs a 1.26 GB model. It is optional (`SPEECHHAB_SCORING=both`).
-- **Strongest in Hindi.** Correct computer speech was fully clear 87% of the time in Hindi, 69% in English and 64% in Tamil. The Tamil and English check-ins are marked as early versions.
+- **Newer languages, measured separately:** in Telugu, Kannada, Malayalam and Marathi it caught 90% (86/96) of wrong sounds and flagged 17% (16/96) of correct ones, before Malayalam ല / ള was moved to "not sure".
+- **Strongest in Hindi and Marathi.** Every other language is marked beta in the app.
 - It compares what a speech recogniser wrote, not the sound itself, so it can miss subtle errors.
 - The word lists have not been reviewed by a native-speaking linguist.
 

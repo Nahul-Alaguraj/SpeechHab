@@ -183,7 +183,7 @@ _SWAPS = {
 
 def _mutate(word: dict, lang: str) -> str:
     """A believable wrong attempt for demo mode: swap the word's focus sound if we can."""
-    text, swaps = word["text"], _SWAPS.get(lang.split("-")[0], {})
+    text, swaps = word["text"], CONTENT[lang].get("demo_swaps") or _SWAPS.get(lang.split("-")[0], {})
     if text in swaps:
         return swaps[text]
     if lang.startswith("en"):
@@ -547,7 +547,7 @@ def sentences(request: Request, lang: str, user: User = "guest", unit: str | Non
     with db() as con:
         rows = con.execute("SELECT body FROM sentences WHERE lang=? AND sounds=?", (lang, key)).fetchall()
     if rows:  # the same sounds were asked for before: reuse
-        return [json.loads(r["body"]) for r in rows]
+        return [sent.checked(json.loads(r["body"]), lang) for r in rows]
     guard.spend("sentences", request)
     examples = [w["text"] for w in cfg["words"] if w.get("focus") in targets][:6]
     found = sent.write(lang, cfg["label"], targets, examples)
@@ -563,7 +563,7 @@ def sentences(request: Request, lang: str, user: User = "guest", unit: str | Non
 class ReportRequest(BaseModel):
     user: User = "guest"
     lang: str = "hi-IN"
-    report_language: str = Field("Hindi", pattern="^(English|Hindi|Tamil)$")
+    report_language: str = Field("Hindi", pattern="^(" + "|".join(v["label"] for v in CONTENT.values()) + ")$")
 
 
 SUMMARY_RULES = (

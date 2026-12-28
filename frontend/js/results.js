@@ -130,7 +130,7 @@ screen("progress", async () => {
   const [p, path] = await Promise.all([getJSON("/api/progress?" + query()), getJSON("/api/path?" + query())]);
   const summary = h("p.summary", { "aria-live": "polite" }, p.summary || "");
   const picker = h("div");
-  const draw = () => picker.replaceChildren(choices("Language of the summary", ["English", "Hindi", "Tamil"].map((v) => ({ value: v, label: v })), familyLang, (v) => { familyLang = v; draw(); }));
+  const draw = () => picker.replaceChildren(choices("Language of the summary", state.cfg.languages.map((l) => ({ value: l.label, label: l.label })), familyLang, (v) => { familyLang = v; draw(); }));
   draw();
   const write = guarded(async () => {
     summary.textContent = "Writing…";
@@ -148,7 +148,7 @@ screen("progress", async () => {
     h("section.block", {}, h("h2", {}, "For the family"), h("p.note", {}, "A short summary, written by Sarvam from these results."), picker,
       button("primary", "text", "Write summary", write), summary,
       button("secondary", "play", "Read it aloud", guarded(async () => {
-        const code = { English: "en-IN", Hindi: "hi-IN", Tamil: "ta-IN" }[familyLang];
+        const { code } = state.cfg.languages.find((l) => l.label === familyLang);
         for (const part of summary.textContent.match(/[^.।!?\n]+[.।!?]*/g) || []) if (part.trim()) await speak(part.trim().replace(/^• /, ""), code);
       }))),
     h("section.block", {}, h("h2", {}, "Share"), h("p.note", {}, "One page for a therapist or the family. You choose who sees it."),

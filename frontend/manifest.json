@@ -2,7 +2,7 @@
   "id": "/app",
   "name": "SpeechHab",
   "short_name": "SpeechHab",
-  "description": "Short, calm speech practice in Hindi, Tamil and English.",
+  "description": "Short, calm speech practice in Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi and English.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

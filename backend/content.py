@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .phonemes import graphemes, phonemize, register_english, register_language
+from .phonemes import graphemes, phonemize, register_english, register_language, register_script
 from .profile import is_unsure
 from .scoring import register_accepted, register_unsure
 
@@ -21,6 +21,8 @@ def _load() -> tuple[dict, dict]:
     content = json.loads((DATA / "words.json").read_text(encoding="utf-8"))["languages"]
     words: dict[str, dict] = {}
     for lang, cfg in content.items():
+        if "script" in cfg:
+            register_script(lang, cfg["script"])
         register_accepted(lang, cfg.get("accepted", {}))
         shaky = [p for p in cfg.get("patterns", []) if p.get("uncertain")]
         register_unsure(lang, lambda e, h, shaky=shaky: any(is_unsure(p, e, h) for p in shaky))
