@@ -152,3 +152,9 @@ def test_offline_shell_lists_every_app_script(client):
     assert all(client.get(path).status_code == 200 for path in shell)
     scripts = {f"/js/{p.name}" for p in (main.ROOT / "frontend/js").glob("*.js")} - {"/js/report.js", "/js/therapist.js", "/js/account.js", "/js/landing.js"}
     assert scripts <= set(shell)
+
+
+def test_family_summary_works_when_then_and_now_can_be_compared(client):
+    for lang in ("hi-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "en-IN"):
+        reply = client.post("/api/report", json={"user": "sample", "lang": lang, "report_language": "English"})
+        assert reply.status_code == 200 and reply.json()["text"], lang

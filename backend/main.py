@@ -584,7 +584,7 @@ def report(req: ReportRequest, request: Request):
     facts = {"days_practised": len(p["daily"]), "words_tried": p["attempts"],
              "patterns": [{"name": x["label"], "examples": x["example"], "percent_clear": round(100 * x["accuracy"])} for x in patterns],
              "then_and_now": [{"name": c["label"], "first_check_in": round(100 * c["before"]), "now": round(100 * c["now"])}
-                              for c in p["compare"] if not c["uncertain"]]}
+                              for c in p["compare"]]}  # "not sure" patterns are already left out
     text = sarvam.chat(SUMMARY_RULES, f"Write the note in {req.report_language}. Data: {json.dumps(facts, ensure_ascii=False)}")
     if not text:  # demo mode
         weak = patterns[0]["label"] if patterns else "a few sounds"
