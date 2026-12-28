@@ -1,12 +1,12 @@
 // One printable page for a therapist or the family. Reads results only: it never starts a paid call.
-import { button, getJSON, h, state } from "./core.js";
+import { button, getJSON, h, state, useAccount } from "./core.js";
 import { compareList, dailyChart, patternCard } from "./results.js";
 
 const page = document.getElementById("report");
 const params = new URLSearchParams(location.search);
 const token = params.get("share");
 
-/** Someone else's results come through their share link. Your own come from this device, so its id is never in the address. */
+/** Someone else's results come through their share link. Your own come from this device or login, so no id is ever in the address. */
 async function results() {
   if (token) return getJSON("/api/shared/" + encodeURIComponent(token));
   const lang = params.get("lang") || state.lang;
@@ -16,7 +16,9 @@ async function results() {
 }
 
 async function load() {
-  const [cfg, { lang, profile, progress }] = await Promise.all([getJSON("/api/config"), results()]);
+  const cfg = await getJSON("/api/config");
+  useAccount(cfg.account);
+  const { lang, profile, progress } = await results();
   const language = cfg.languages.find((l) => l.code === lang).label;
   const patterns = profile.patterns.filter((p) => p.n);
   page.replaceChildren(...[

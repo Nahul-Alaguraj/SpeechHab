@@ -20,10 +20,11 @@ from pydantic import BaseModel, Field
 # Must run before sarvam_client is imported: it reads settings at import time.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from . import care, games, guard, path, sample, storage
+from . import auth, care, games, guard, path, sample, storage
 from . import profile as prof
 from . import sarvam_client as sarvam
 from . import sentences as sent
+from .auth import FormUser, User
 from .content import CONTENT, DATA, ROOT, WORDS
 from .phonemes import clean_words, letter_for, phonemize, sound_of, sound_tip
 from .scoring import compare, mark_letters, score_attempt
@@ -53,6 +54,8 @@ class DemoMode:
 
 
 app.add_middleware(DemoMode)
+app.add_middleware(auth.ReadCookie)
+app.include_router(auth.api)
 
 
 @app.exception_handler(sarvam.SarvamError)
@@ -110,6 +113,7 @@ def config(request: Request):
         "mock": sarvam.is_mock(),
         "limited": not sarvam.is_mock() and guard.is_over("attempt", request),
         "consent_text": CONSENT_TEXT,
+        "account": auth.current(),
         "languages": [{"code": c, "label": v["label"], "native": v["native"], "ui": v["ui"],
                        "early": v.get("early", False), "checkin": bool(v.get("checkin")), "pairs": any(p["tts_verified"] for p in v.get("pairs", []))}
                       for c, v in CONTENT.items()],
@@ -127,7 +131,7 @@ class TTSRequest(BaseModel):
     lang: str
     pace: float = Field(1.0, ge=0.5, le=2.0)
     voice_id: str | None = None
-    user: str = "guest"
+    user: User = "guest"
 
 
 def _bundled(text: str, lang: str) -> Path | None:
@@ -205,7 +209,7 @@ def attempt(
     request: Request,
     word_id: str = Form(...),
     lang: str = Form(...),
-    user: str = Form("guest"),
+    user: FormUser = "guest",
     cue_level: int = Form(0),
     mock: str = Form("right"),
     session: str = Form(""),
@@ -259,13 +263,13 @@ def _progress(user: str, lang: str, rows: list[dict] | None = None) -> dict:
 
 
 @app.get("/api/progress")
-def progress(user: str = "guest", lang: str = "hi-IN"):
+def progress(user: User = "guest", lang: str = "hi-IN"):
     return _progress(user, lang)
 
 
 # ------------------------------------------------------------------ check-in, profile, plan
 @app.get("/api/checkin/next")
-def checkin_next(lang: str, session: str = Query(min_length=1, max_length=64), user: str = "guest", skip: str = ""):
+def checkin_next(lang: str, session: str = Query(min_length=1, max_length=64), user: User = "guest", skip: str = ""):
     cfg = language(lang)
     if not cfg.get("checkin"):
         raise HTTPException(404, "no check-in for this language yet")
@@ -310,7 +314,7 @@ def _profile(user: str, lang: str, attempts: list[dict] | None = None) -> dict:
 
 
 @app.get("/api/profile")
-def profile(lang: str, user: str = "guest"):
+def profile(lang: str, user: User = "guest"):
     return _profile(user, lang)
 
 
@@ -323,7 +327,7 @@ def _pattern(cfg: dict, unit: str) -> dict:
 
 # ------------------------------------------------------------------ learning path
 @app.get("/api/path")
-def learning_path(lang: str, user: str = "guest"):
+def learning_path(lang: str, user: User = "guest"):
     cfg, now = language(lang), time.time()
     profile_now, attempts, lessons = _profile(user, lang), attempts_of(user, lang), rows_of("lessons", user, lang)
     events = _events(user, lang, attempts)
@@ -338,7 +342,7 @@ def learning_path(lang: str, user: str = "guest"):
 
 
 class Lesson(BaseModel):
-    user: str
+    user: User
     lang: str
     unit: str
     step: str = Field(pattern="^(listen|words|sentences|check)$")
@@ -357,7 +361,7 @@ def finish_lesson(req: Lesson):
 
 
 class Feel(BaseModel):
-    user: str
+    user: User
     lang: str
     session: str = Field(min_length=1, max_length=64)
     score: int = Field(ge=1, le=5)
@@ -373,7 +377,7 @@ def feel(req: Feel):
 
 
 @app.get("/api/export.csv")
-def export(lang: str, user: str):
+def export(lang: str, user: User):
     out = io.StringIO()
     table = csv.writer(out)
     table.writerow(["day", "time (IST)", "activity", "word", "sound", "heard as", "result", "demo data"])
@@ -389,7 +393,7 @@ def export(lang: str, user: str):
 
 
 @app.get("/api/session")
-def session(lang: str, user: str = "guest", n: int = Query(4, ge=1, le=20), sound: str | None = None,
+def session(lang: str, user: User = "guest", n: int = Query(4, ge=1, le=20), sound: str | None = None,
             unit: str | None = None, pictures: bool = False, tricky: bool = False):
     cfg = language(lang)
     bank = [w for w in cfg["words"] if not pictures or w["id"] in cfg["pictures"]]
@@ -415,7 +419,7 @@ def session(lang: str, user: str = "guest", n: int = Query(4, ge=1, le=20), soun
 
 # ------------------------------------------------------------------ Which Word?
 @app.get("/api/pairs")
-def pairs(lang: str, user: str = "guest", n: int = Query(5, ge=1, le=10)):
+def pairs(lang: str, user: User = "guest", n: int = Query(5, ge=1, le=10)):
     cfg = language(lang)
     labels = {p["id"]: p["label"] for p in cfg["patterns"]}
     ranked = prof.rank_pairs(cfg.get("pairs", []), _profile(user, lang))[:n]
@@ -424,12 +428,12 @@ def pairs(lang: str, user: str = "guest", n: int = Query(5, ge=1, le=10)):
 
 # ------------------------------------------------------------------ Pick and Say
 @app.get("/api/pick")
-def pick(lang: str, user: str = "guest", n: int = Query(5, ge=1, le=10), unit: str | None = None):
+def pick(lang: str, user: User = "guest", n: int = Query(5, ge=1, le=10), unit: str | None = None):
     return games.pick_rounds(WORDS, lang, language(lang).get("pairs", []), _profile(user, lang), n, unit)
 
 
 @app.post("/api/pick/hear")
-def pick_hear(request: Request, lang: str = Form(...), target: str = Form(...), choices: str = Form(...), user: str = Form(...),
+def pick_hear(request: Request, user: FormUser, lang: str = Form(...), target: str = Form(...), choices: str = Form(...),
               session: str = Form(...), mock: str = Form("right"), audio: UploadFile | None = File(None)):
     """Which of the shown words was said? When it is the target, listening and speaking are both settled."""
     language(lang)
@@ -466,7 +470,7 @@ def _save_pick(user: str, lang: str, session: str, target: str, meant: str, hear
 
 
 class Pick(BaseModel):
-    user: str
+    user: User
     lang: str
     session: str = Field(min_length=1, max_length=64)
     target: str
@@ -485,7 +489,7 @@ def pick_meant(req: Pick):
 
 # ------------------------------------------------------------------ On Air, and lines said word by word
 @app.get("/api/shows")
-def shows(lang: str, user: str = "guest"):
+def shows(lang: str, user: User = "guest"):
     cfg = language(lang)
     return games.rank_shows(cfg, lang, prof.pick_targets(_profile(user, lang), cfg["patterns"])[1])
 
@@ -502,7 +506,7 @@ def _line(line: str, lang: str) -> dict:
 
 
 @app.post("/api/line")
-def say_line(request: Request, line: str = Form(...), lang: str = Form(...), user: str = Form(...), session: str = Form(...),
+def say_line(request: Request, user: FormUser, line: str = Form(...), lang: str = Form(...), session: str = Form(...),
              kind: str = Form(..., pattern="^(onair|sentence|build)$"), word: int | None = Form(None),
              mock: str = Form("right"), audio: UploadFile | None = File(None)):
     """Which words came through. Sound results are not touched: running speech is harder to judge than one word."""
@@ -531,7 +535,7 @@ def say_line(request: Request, line: str = Form(...), lang: str = Form(...), use
 
 # ------------------------------------------------------------------ practice sentences
 @app.get("/api/sentences")
-def sentences(request: Request, lang: str, user: str = "guest", unit: str | None = None):
+def sentences(request: Request, lang: str, user: User = "guest", unit: str | None = None):
     cfg = language(lang)
     if sarvam.is_mock():
         raise HTTPException(503, {"code": "info", "message": "Sentences are written live by Sarvam, so they are not in demo mode."})
@@ -550,14 +554,14 @@ def sentences(request: Request, lang: str, user: str = "guest", unit: str | None
     if not found:
         raise HTTPException(503, {"code": "retry", "message": "No sentence passed our sound check this time. Please try again."})
     with db() as con:
-        con.executemany("INSERT OR REPLACE INTO sentences VALUES (?,?,?,?)",
-                        [(s["id"], lang, key, json.dumps(s, ensure_ascii=False)) for s in found])
+        for s in found:
+            storage.put(con, "sentences", "id", id=s["id"], lang=lang, sounds=key, body=json.dumps(s, ensure_ascii=False))
     return found
 
 
 # ------------------------------------------------------------------ family summary (Sarvam chat)
 class ReportRequest(BaseModel):
-    user: str = "guest"
+    user: User = "guest"
     lang: str = "hi-IN"
     report_language: str = Field("Hindi", pattern="^(English|Hindi|Tamil)$")
 
@@ -588,7 +592,7 @@ def report(req: ReportRequest, request: Request):
                 "• Practise together for 5 minutes on most days.\n• Rest when it feels tiring. Rest days are fine.")
     elif req.user != sample.USER:
         with db() as con:
-            con.execute("INSERT OR REPLACE INTO summaries VALUES (?,?,?,?)", (req.user, req.lang, text, time.time()))
+            storage.put(con, "summaries", "user,lang", user=req.user, lang=req.lang, text=text, ts=time.time())
     return {"text": text, "mock": sarvam.is_mock()}
 
 
@@ -600,7 +604,7 @@ def report_page():
 # ------------------------------------------------------------------ family voice
 @app.post("/api/family-voice")
 def family_voice(request: Request, audio: UploadFile = File(...), name: str = Form(..., min_length=1, max_length=60),
-                 lang: str = Form("hi-IN"), user: str = Form("guest"), consent: str = Form("no")):
+                 lang: str = Form("hi-IN"), user: FormUser = "guest", consent: str = Form("no")):
     if consent != "yes":
         raise HTTPException(400, "The voice owner must agree to this recording being used as a practice voice.")
     real_user(user)
@@ -614,7 +618,7 @@ def family_voice(request: Request, audio: UploadFile = File(...), name: str = Fo
 
 
 @app.get("/api/family-voice")
-def list_family_voices(user: str = "guest"):
+def list_family_voices(user: User = "guest"):
     with db() as con:
         rows = con.execute("SELECT name, voice_id, lang FROM voices WHERE user=? ORDER BY ts DESC", (user,)).fetchall()
     return [dict(r) for r in rows]
@@ -628,7 +632,7 @@ def _remove_voice(user: str, voice_id: str) -> None:
 
 
 @app.delete("/api/family-voice/{voice_id}")
-def delete_family_voice(voice_id: str, user: str):
+def delete_family_voice(voice_id: str, user: User):
     if voice_id not in {v["voice_id"] for v in list_family_voices(user)}:
         raise HTTPException(404, "That voice is not saved here.")
     _remove_voice(user, voice_id)
@@ -636,8 +640,8 @@ def delete_family_voice(voice_id: str, user: str):
 
 
 @app.delete("/api/my-data")
-def delete_my_data(user: str):
-    """Everything we hold for this person: results, summaries, voices here and at Sarvam, and voice audio."""
+def delete_my_data(user: User, response: Response):
+    """Everything we hold for this person: results, summaries, voices here and at Sarvam, voice audio, and the account."""
     real_user(user)
     for v in list_family_voices(user):
         _remove_voice(user, v["voice_id"])
@@ -645,6 +649,8 @@ def delete_my_data(user: str):
         for table in storage.PERSONAL:
             con.execute(f"DELETE FROM {table} WHERE user=?", (user,))
     care.forget(user)
+    if auth.is_account(user):
+        auth.forget(user, response)
     return {"ok": True}
 
 
@@ -663,6 +669,16 @@ def _demo_view(lang: str, seed: int, days_ago: int) -> dict:
 
 
 app.include_router(care.build(_view, _demo_view))
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(ROOT / "frontend" / "login.html")
+
+
+@app.get("/signup")
+def signup_page():
+    return FileResponse(ROOT / "frontend" / "signup.html")
 
 
 @app.get("/therapist")

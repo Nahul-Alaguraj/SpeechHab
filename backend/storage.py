@@ -1,9 +1,14 @@
-"""SQLite storage. Holds results only, never audio recordings of practice."""
+"""Storage. Holds results and accounts, never audio recordings of practice.
+
+SQLite file by default. Set DATABASE_URL to use Postgres, for hosts whose disk is wiped on restart.
+"""
 from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,6 +16,7 @@ from pathlib import Path
 from .content import DATA
 
 DB_PATH = Path(os.getenv("SPEECHHAB_DB", DATA / "speechhab.db"))
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 IST = 5.5 * 3600  # days are counted in Indian time wherever the server runs
 
 _SCHEMA = """
@@ -35,6 +41,8 @@ CREATE TABLE IF NOT EXISTS care (
     id TEXT PRIMARY KEY, user TEXT, lang TEXT, code TEXT, status TEXT, expires REAL, therapist TEXT, name TEXT,
     label TEXT, private TEXT, units TEXT, sessions INTEGER, note TEXT, planned REAL);
 CREATE TABLE IF NOT EXISTS care_log (therapist TEXT, link TEXT, action TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, password TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS logins (id TEXT PRIMARY KEY, account TEXT, expires REAL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -55,8 +63,71 @@ def _prepare(con: sqlite3.Connection) -> None:
             con.execute(f"ALTER TABLE attempts ADD COLUMN {col} {kind}")
 
 
+# ---------------------------------------------------------------- Postgres, behind the same small interface
+class _Row(dict):
+    """Read a column by name or by position, like sqlite3.Row."""
+
+    def __getitem__(self, key):
+        return list(self.values())[key] if isinstance(key, int) else super().__getitem__(key)
+
+
+def _to_postgres(sql: str) -> str:
+    sql = re.sub(r"\buser\b", '"user"', sql)  # unquoted, Postgres reads this as the name of the database login
+    return sql.replace("?", "%s")
+
+
+class _Postgres:
+    def __init__(self, con):
+        self._con, self.commit, self.rollback = con, con.commit, con.rollback
+
+    def execute(self, sql: str, args=()):
+        return self._con.execute(_to_postgres(sql), args)
+
+
+_pool, _pool_lock = None, threading.Lock()
+
+
+def _postgres_pool():
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+
+            def row(cursor):
+                make = dict_row(cursor)
+                return lambda values: _Row(make(values))
+
+            pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=8, kwargs={"row_factory": row}, open=True,
+                                  check=ConnectionPool.check_connection)  # a restarted database must not break the app
+            schema = re.sub(r"\bREAL\b", "DOUBLE PRECISION", _SCHEMA.replace("id INTEGER PRIMARY KEY,", "id BIGSERIAL PRIMARY KEY,"))
+            schema = schema.replace("sounds TEXT);\nCREATE TABLE IF NOT EXISTS voices",
+                                    "sounds TEXT, session TEXT, kind TEXT, mock INTEGER);\nCREATE TABLE IF NOT EXISTS voices")
+            with pool.connection() as con:
+                con.execute("SELECT pg_advisory_xact_lock(7001)")  # two copies starting together must not both create tables
+                con.execute(_to_postgres(schema))
+            _pool = pool
+    return _pool
+
+
+def lock(con) -> None:
+    """Hold others back until this transaction ends."""
+    con.execute("SELECT pg_advisory_xact_lock(7002)" if DATABASE_URL else "BEGIN IMMEDIATE")
+
+
+def put(con, table: str, keys: str, **row) -> None:
+    """Insert, or replace the row with the same keys. Names always come from our own code, never from a request."""
+    rest = [c for c in row if c not in keys.split(",")]
+    con.execute(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))}) "
+                f"ON CONFLICT ({keys}) DO UPDATE SET {','.join(f'{c}=excluded.{c}' for c in rest)}", list(row.values()))
+
+
 @contextmanager
 def db():
+    if DATABASE_URL:
+        with _postgres_pool().connection() as con:  # commits at the end, or undoes everything after an error
+            yield _Postgres(con)
+        return
     con = sqlite3.connect(DB_PATH, timeout=10)
     con.row_factory = sqlite3.Row
     try:
@@ -78,13 +149,17 @@ def load_attempts(user: str, lang: str, mock: bool) -> list[dict]:
 
 
 PERSONAL = ("attempts", "summaries", "checkins", "picks", "lines", "lessons", "feels", "voices")
+ONE_PER_SESSION = ("lessons", "feels")
 
 
 def add(table: str, **row) -> None:
     """Add one result now. `table` and the column names always come from our own code, never from a request."""
     row = {**row, "ts": time.time()}
     with db() as con:
-        con.execute(f"INSERT OR REPLACE INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+        if table in ONE_PER_SESSION:
+            put(con, table, "user,lang,session", **row)
+        else:
+            con.execute(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
 
 
 def rows(table: str, user: str, lang: str, mock: bool) -> list[dict]:
@@ -96,8 +171,8 @@ def rows(table: str, user: str, lang: str, mock: bool) -> list[dict]:
 
 def save_checkin(user: str, lang: str, session: str, mock: bool, skipped: list[str], done: bool) -> None:
     with db() as con:
-        con.execute("INSERT OR REPLACE INTO checkins VALUES (?,?,?,?,?,?,?)",
-                    (user, lang, session, int(mock), ",".join(skipped), int(done), time.time()))
+        put(con, "checkins", "user,lang,session,mock", user=user, lang=lang, session=session, mock=int(mock),
+            skipped=",".join(skipped), done=int(done), ts=time.time())
 
 
 def load_checkins(user: str, lang: str, mock: bool) -> list[dict]:

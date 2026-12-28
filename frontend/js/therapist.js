@@ -4,9 +4,11 @@ import { compareList, dailyChart, patternCard, sessionLog } from "./results.js";
 
 const view = document.getElementById("view");
 const demo = new URLSearchParams(location.search).has("demo");
-/** This device's own key. It is separate from the id used for practice. */
+let account = null;
+/** The login, or this device's own key. Both are separate from the id used for practice. */
 function key() {
   if (demo) return "demo";
+  if (account) return "me";
   let id = localStorage.getItem("sh_therapist");
   if (!id) {
     id = "t" + [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -28,11 +30,21 @@ async function list() {
   draw(brand(), demoFlag(), h("h1", {}, "People you support"),
     h("p.lead", {}, "A way to see practice between sessions. The results come from an automatic speech recogniser. They are not an assessment."),
     people.length ? h("ul.access", {}, people.map(line)) : h("p.empty", {}, "Nobody yet. Ask the person to open Progress, then Share with someone, and to make a code for you."),
-    demo ? null : joinForm(), demo ? null : h("p.small", {}, "This page remembers you on this device only. It is a prototype sign-in, without email or password. ", h("a", { href: "/therapist?demo" }, "See the demo")));
+    demo ? null : joinForm(), demo ? null : signedAs());
+}
+
+function signedAs() {
+  const demoLink = h("a", { href: "/therapist?demo" }, "See the demo");
+  if (account) return h("p", {}, "Logged in as ", h("strong", {}, account.name || account.email), ". ", button("link", null, "Log out", guarded(async () => {
+    await sendJSON("/api/auth/logout", {});
+    location.reload();
+  })), " ", demoLink);
+  return h("p", {}, "Without an account, this page remembers you on this device only. ", h("a", { href: "/signup?next=/therapist" }, "Sign up"), " or ",
+    h("a", { href: "/login?next=/therapist" }, "log in"), " to open it anywhere. ", demoLink);
 }
 
 function joinForm() {
-  const name = h("input", { type: "text", id: "t-name", maxlength: 60, autocomplete: "name" });
+  const name = h("input", { type: "text", id: "t-name", maxlength: 60, autocomplete: "name", value: account && account.name });
   const code = h("input", { type: "text", id: "t-code", maxlength: 12, autocomplete: "off", autocapitalize: "characters" });
   const status = h("p.lead", { role: "status" });
   return h("section.block.card", {}, h("h2", {}, "Add a person"), h("label.field", { for: "t-name" }, "Your name, as they will see it"), name,
@@ -91,4 +103,8 @@ function notesForm(p) {
     saver("Save my notes", () => sendJSON(`/api/therapist/people/${p.id}/notes`, { therapist: key(), label: label.value, private: text.value })));
 }
 
-list().catch((e) => draw(brand(), h("h1", {}, "We could not open this page"), h("p.lead", {}, icon("info"), " " + e.message)));
+async function start() {
+  account = (await getJSON("/api/config")).account;
+  await list();
+}
+start().catch((e) => draw(brand(), h("h1", {}, "We could not open this page"), h("p.lead", {}, icon("info"), " " + e.message)));

@@ -1,5 +1,5 @@
 // Keeps the app and its checked word recordings for weak connections. Personal results are never cached.
-const CACHE = "speechhab-3";
+const CACHE = "speechhab-4";
 // Saved on the first visit, so losing the connection shows our own message and not a browser error.
 const SHELL = ["/app", "/styles.css", "/icon.svg", "/js/main.js", "/js/core.js", "/js/audio.js", "/js/game.js", "/js/extras.js", "/js/games.js", "/js/people.js", "/js/results.js"];
 

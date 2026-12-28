@@ -20,6 +20,7 @@ export const state = {
   demo: false,        // simulated voices and attempts
   sample: false,      // looking at made-up demo data
   user: deviceUser(),
+  account: null,      // {name, email} when signed in
   lang: store.get("lang", "hi-IN"),
   minutes: Number(store.get("minutes", 3)),
   guide: store.get("voice", "0") === "1",
@@ -37,6 +38,12 @@ export const onboarded = () => store.get("onboarded") === "1";
 export const setOnboarded = () => store.set("onboarded", "1");
 export function forgetDevice() {
   Object.keys(localStorage).filter((k) => k.startsWith("sh_")).forEach((k) => localStorage.removeItem(k));
+}
+
+/** Signed in, the server goes by the login cookie. "me" only asks for that. */
+export function useAccount(account) {
+  state.account = account;
+  state.user = account ? "me" : deviceUser();
 }
 
 export const langCfg = () => state.cfg.languages.find((l) => l.code === state.lang);
@@ -63,6 +70,7 @@ export async function api(path, opts = {}) {
   try { detail = (await r.json()).detail; } catch (_) { /* no message in the reply */ }
   const message = (detail && detail.message) || (typeof detail === "string" ? detail : "Something went wrong. Please try again.");
   if (detail && detail.code === "demo") enterDemo(message);
+  if (detail && detail.code === "login") location.assign("/login" + (location.pathname === "/therapist" ? "?next=/therapist" : "")); // the login ran out
   throw new ApiError(message, detail && detail.code);
 }
 export const getJSON = async (path, opts) => (await api(path, opts)).json();

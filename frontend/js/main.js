@@ -1,6 +1,6 @@
 // Start-up, onboarding, Today, settings and family voice.
 import { cancelRecording, guide, postAudio, recordButton, speak, stopSpeaking, toWav } from "./audio.js";
-import { api, button, choices, closeSheets, forgetDevice, getJSON, go, guarded, h, helpButton, icon, langCfg, mascot, native, notice, onLeave, onboarded, pct, query, save, screen, setOnboarded, sheet, show, showBanner, state } from "./core.js";
+import { api, button, choices, closeSheets, forgetDevice, getJSON, go, guarded, h, helpButton, icon, langCfg, mascot, native, notice, onLeave, onboarded, pct, query, save, screen, setOnboarded, sendJSON, sheet, show, showBanner, state, useAccount } from "./core.js";
 import "./game.js";
 import "./extras.js";
 import "./games.js";
@@ -21,7 +21,8 @@ function step(n) {
   const dots = h("p.step", {}, `Step ${n} of 3`);
   const finish = (next) => { setOnboarded(); go(next, undefined, true); };
   const pages = {
-    1: [h("h1", {}, "Which language do you want to practise?"), pickLanguage(() => step(1)), button("primary", "next", "Continue", () => step(2))],
+    1: [h("h1", {}, "Which language do you want to practise?"), pickLanguage(() => step(1)), button("primary", "next", "Continue", () => step(2)),
+      !state.account && h("p", {}, "Been here before? ", h("a", { href: "/login" }, "Log in"))],
     2: [h("h1", {}, "Your voice stays private"), h("div.tick", {}, icon("mic")),
       h("p.lead", {}, "We need the microphone to hear you say a word. Your recording goes to Sarvam, a speech service, to be turned into text."),
       h("p.lead", {}, "We do not keep the recording. We only keep which sounds were clear."),
@@ -91,6 +92,7 @@ screen("home", async () => {
         recap.better && h("p.lead", {}, `${recap.better.label}: ${pct(recap.better.before)} clear at your first check-in, ${pct(recap.better.now)} now.`))),
     h("section.block.path", {}, h("h2", {}, "Your path"), h("p.note", {}, checkin ? "After the check-in, the sounds to work on come first." : "The sounds to work on come first. Open any of them."),
       p.units.map((u, i) => unitCard(u, i === 0)))),
+    !state.account && h("p.center", {}, h("a", { href: "/signup" }, "Sign up"), " to keep your results and open them on any device."),
     h("p.center.small", {}, h("a", { href: "/privacy.html" }, "Privacy")),
   ], "This is your page for today. The big button starts the next step. Your path below has short lessons for each sound. Settings has language, daily goal and text size.");
 });
@@ -102,7 +104,7 @@ function settings() {
   const set = (key) => (v) => { save(key, v); applyLook(); draw(); };
   const toggle = (label, sub, key) => h("label.switch", {}, h("input", { type: "checkbox", checked: state[key], onchange: (e) => { save(key, e.target.checked); applyLook(); } }),
     h("span", {}, label, h("small", {}, sub)));
-  const draw = () => body.replaceChildren(
+  const draw = () => body.replaceChildren(...[
     h("h3", {}, "Language"), pickLanguage(draw),
     h("h3", {}, "Daily goal"), choices("Daily goal", [3, 5, 10].map((m) => ({ value: m, label: `${m} min` })), state.minutes, set("minutes")),
     h("h3", {}, "Text size"), choices("Text size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]].map(([value, label]) => ({ value, label })), state.size, set("size")),
@@ -111,10 +113,23 @@ function settings() {
     h("label.field", { for: "remind-at" }, "Time"), remindAt, button("ghost", null, "Add to my calendar", () => reminder(remindAt.value)),
     installPrompt ? button("ghost", "down", "Install the app", async () => { installPrompt.prompt(); installPrompt = null; draw(); })
       : h("p.small", {}, "To keep SpeechHab on your home screen, open your browser's menu and choose Add to Home Screen."),
+    accountPart(),
     h("h3", {}, "Your data"), h("p.small", {}, h("a", { href: "/privacy.html" }, "What we keep, and what we do not")),
-    button("ghost", "trash", "Delete all my data", confirmDelete));
+    button("ghost", "trash", state.account ? "Delete my account and data" : "Delete all my data", confirmDelete)].flat());
   draw();
   sheet("Settings", body, { onClose: () => go("home", undefined, true) });
+}
+
+function accountPart() {
+  if (!state.account) return [h("h3", {}, "Account"), h("p.small", {}, "You are practising without an account, so your results stay with this browser."),
+    h("div.actions", {}, h("a.btn.secondary", { href: "/signup" }, "Sign up"), h("a.btn.ghost", { href: "/login" }, "Log in"))];
+  const { name, email } = state.account;
+  return [h("h3", {}, "Account"), h("p", {}, "Logged in as ", h("strong", {}, name || email), name && h("small", {}, ` (${email})`)),
+    button("ghost", null, "Log out", guarded(async () => {
+      await api("/api/auth/logout", { method: "POST" });
+      save("familyVoice", "");
+      location.replace("/");
+    }))];
 }
 
 let installPrompt = null;
@@ -132,12 +147,13 @@ function reminder(time) {
 
 function confirmDelete() {
   closeSheets();
-  sheet("Delete all your data?", [h("p.lead", {}, "This removes your results, notes, summaries and saved family voices. It cannot be undone."),
+  sheet("Delete all your data?", [h("p.lead", {}, `This removes ${state.account ? "your account, " : ""}your results, notes, summaries and saved family voices. It cannot be undone.`),
     h("div.actions", {}, button("primary", null, "Keep my data", closeSheets),
       button("danger", "trash", "Delete everything", guarded(async () => {
         await api("/api/my-data?" + new URLSearchParams({ user: state.user }), { method: "DELETE" });
-        forgetDevice();
-        location.replace("/app");
+        if (state.account) save("familyVoice", ""); // practice done here before logging in is separate, and its key stays
+        else forgetDevice();
+        location.replace(state.account ? "/" : "/app");
       })))]);
 }
 
@@ -201,6 +217,7 @@ function removeVoice(id, label) {
 async function start() {
   applyLook();
   state.cfg = await getJSON("/api/config");
+  useAccount(state.cfg.account);
   if (!state.cfg.languages.some((l) => l.code === state.lang)) save("lang", state.cfg.languages[0].code);
   state.demo = state.cfg.mock || state.cfg.limited;
   if (state.cfg.mock) showBanner("Demo mode: no Sarvam key is set, so attempts are simulated.");

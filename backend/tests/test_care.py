@@ -106,3 +106,11 @@ def test_demo_therapist_is_made_up_and_read_only(client):  # noqa: F811
 def test_guessing_codes_is_limited(client, monkeypatch):  # noqa: F811
     monkeypatch.setenv("SPEECHHAB_CAP_LINK", "3,100")
     assert [join(client, "ABCD-EFGH").status_code for _ in range(4)] == [404, 404, 404, 429]
+
+
+def test_a_therapists_private_notes_are_saved_and_stay_private(client):  # noqa: F811
+    link = link_up(client)
+    r = client.post(f"/api/therapist/people/{link}/notes", json={"therapist": DOC, "label": "A.", "private": "tires quickly"})
+    assert r.status_code == 200
+    assert (see(client, link).json()["label"], see(client, link).json()["private"]) == ("A.", "tires quickly")
+    assert "tires quickly" not in client.get("/api/path", params={"user": ME, **L}).text

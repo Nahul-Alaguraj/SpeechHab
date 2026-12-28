@@ -53,6 +53,7 @@ No API key? It still runs, in demo mode.
 | **Family voice** | Hear practice words in the voice of someone you know, with their consent. |
 | **For the family** | A plain-language summary in English, Hindi or Tamil, and a one-page report to print or share with a read-only link that expires. |
 | **For therapists** | See practice between sessions and set the sounds for the week. They see nothing until the person says yes. Try it with made-up people at `/therapist?demo`. |
+| **Account, if you want one** | Practise without signing up. An account keeps your results and opens them on any device, and what you practised before signing up can come with you. |
 | **Your data** | Session log, how each session felt, a CSV download, and a calendar reminder. |
 
 **Made to be easy to use:** large buttons, a voice guide, three text sizes, high contrast, icons that always have a label, and help on every app screen. An automated accessibility check (axe-core, WCAG 2.2 AA rules) finds no problems on the screens we tested, in the standard and high-contrast looks. You can skip or rest at any time.
@@ -171,21 +172,24 @@ The two scripts use your key and spend a few credits.
 The [`Dockerfile`](Dockerfile) is for any host that runs containers. On Render, choose **New > Blueprint**, pick your copy of the repo, and paste your key when asked.
 
 - Paid calls have daily limits, per visitor and in total. At the attempt limit, a visitor moves to demo mode. The limits are listed in [`.env.example`](.env.example).
-- Mount a disk at `/var/speechhab` to keep results. Without one, a restart may clear them.
+- The Blueprint also makes a free Postgres database for accounts and results, because a free Render app loses its own files whenever it sleeps. **Render deletes free databases after 30 days**, so move to a paid plan before then to keep the data.
+- On another host, set `DATABASE_URL` to any Postgres database, or mount a disk at `/var/speechhab`.
+- A free app sleeps after 15 quiet minutes. The next visit then takes about a minute to load.
 
 </details>
 
 ## Privacy
 
 - **Your practice recordings are not saved.** They go to Sarvam to be turned into text, and we keep only which sounds were clear.
-- **No account.** Results are stored under a random code for your device. Clearing the browser loses it.
+- **An account is optional.** Without one, results are stored under a random code for your device, and clearing the browser loses it.
+- **With an account,** we keep your email, your name if you gave it, and a salted scrypt hash of your password. The login is an HttpOnly cookie that lasts 30 days, and logging out ends it on the server.
 - **Family voices need consent.** Sarvam stores the voice, and you can delete it at any time.
 - **Delete everything** in Settings, in one step.
 - **You decide who sees your results.** Share links are read-only, stop after 30 days, and can be turned off. Therapists need your yes, and you can end their access.
-- **Prototype sign-in, not production-ready.** A therapist is remembered by their device only. There is no email check and no password reset.
+- **Still a prototype.** Emails are not verified, and a forgotten password cannot be reset yet. Anyone can sign up as a therapist, so say yes only to someone you know.
 
 ## Built with
 
-Python, FastAPI and SQLite, with plain JavaScript and no front-end framework. Sources we relied on are in [docs/references.md](docs/references.md).
+Python and FastAPI, with SQLite on your computer and Postgres when deployed. Plain JavaScript, no front-end framework. Sources we relied on are in [docs/references.md](docs/references.md).
 
 Made for the Sarvam Year-End Hackathon, Open Innovation track.

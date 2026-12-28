@@ -1,12 +1,22 @@
 # Render blueprint: New > Blueprint > pick this repo, then paste the key when asked.
+databases:
+  - name: speechhab-db    # accounts and results. A free web service loses its own files whenever it sleeps.
+    plan: free            # Render deletes a free database 30 days after it is made, plus 14 days of grace: move to a paid plan before then
+    region: singapore     # the same region as the app, so they can talk privately
+    ipAllowList: []       # reachable by the app only, not from the internet
+
 services:
   - type: web
     name: speechhab
     runtime: docker
-    plan: free            # results are lost when a free service restarts: add a disk at /var/speechhab on a paid plan
+    plan: free            # sleeps after 15 quiet minutes, then takes about a minute to wake
     region: singapore
     healthCheckPath: /health
     envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: speechhab-db
+          property: connectionString
       - key: SARVAM_API_KEY
         sync: false       # asked for in the dashboard, never stored in the repo
       - key: SARVAM_TTS_MODEL

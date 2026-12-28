@@ -1,7 +1,7 @@
 """Letting other people see progress: read-only share links, and therapists the person has said yes to.
 
-Prototype authentication: a device's random id is its key. There is no email check and no password reset.
-Nobody but the person's own device ever receives that id: links and therapists use tokens of their own.
+A person is a signed-in account, or a device whose random id is its key (see auth.py).
+Neither id is ever given to anyone else: links and therapists use tokens of their own.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from . import guard, sample
+from .auth import Therapist, User
 from .content import CONTENT
 from .storage import db
 
@@ -49,26 +50,32 @@ def _log(therapist: str, link: str, action: str) -> None:
 
 
 class Mine(BaseModel):
-    user: str = Field(min_length=8, max_length=64)
+    user: User = Field(min_length=8, max_length=64)
     lang: str
 
 
 class Join(BaseModel):
-    therapist: str = Field(min_length=16, max_length=64)
+    therapist: Therapist = Field(min_length=16, max_length=64)
     name: str = Field(min_length=1, max_length=60)
     code: str = Field(min_length=8, max_length=12)
 
 
 class Answer(BaseModel):
-    user: str
+    user: User
     yes: bool
 
 
 class Plan(BaseModel):
-    therapist: str
+    therapist: Therapist
     units: list[str] = Field([], max_length=3)
     sessions: int = Field(3, ge=1, le=7)
     note: str = Field("", max_length=300)
+
+
+class Private(BaseModel):
+    therapist: Therapist
+    label: str = Field("", max_length=60)
+    private: str = Field("", max_length=1000)
 
 
 def forget(user: str) -> None:
@@ -118,12 +125,12 @@ def build(view: Callable[[str, str], dict], demo_view: Callable[[str, int, int],
 
     # -------------------------------------------------------- the person decides
     @api.get("/people")
-    def people(user: str, lang: str):
+    def people(user: User, lang: str):
         return {"shares": _all("SELECT id, created, expires FROM shares WHERE user=? AND lang=? AND expires>? ORDER BY created DESC", user, lang, time.time()),
                 "therapists": _all("SELECT id, name, status FROM care WHERE user=? AND lang=? AND status IN ('asked','active')", user, lang)}
 
     @api.delete("/shares/{share_id}")
-    def unshare(share_id: str, user: str):
+    def unshare(share_id: str, user: User):
         if not _run("DELETE FROM shares WHERE id=? AND user=?", share_id, user):
             raise HTTPException(404, "unknown link")
         return {"ok": True}
@@ -169,7 +176,7 @@ def build(view: Callable[[str, str], dict], demo_view: Callable[[str, int, int],
                 "last": log[0]["ts"] if log else None, "this_week": sum(s["ts"] > now - 7 * 86400 for s in log)}
 
     @api.get("/therapist/people")
-    def caseload(therapist: str):
+    def caseload(therapist: Therapist):
         if therapist == DEMO:
             return [row_for(i, name, "active", "hi-IN", demo_view("hi-IN", seed, ago)["progress"], 3) for i, name, seed, ago in DEMO_PEOPLE]
         rows = _all("SELECT * FROM care WHERE therapist=? AND status IN ('asked','active')", therapist)
@@ -178,7 +185,7 @@ def build(view: Callable[[str, str], dict], demo_view: Callable[[str, int, int],
                 for i, r in enumerate(rows, 1)]
 
     @api.get("/therapist/people/{link}")
-    def one_person(link: str, therapist: str):
+    def one_person(link: str, therapist: Therapist):
         if therapist == DEMO:
             found = next((d for d in DEMO_PEOPLE if d[0] == link), None)
             if not found:
@@ -199,11 +206,6 @@ def build(view: Callable[[str, str], dict], demo_view: Callable[[str, int, int],
         _run("UPDATE care SET units=?, sessions=?, note=?, planned=? WHERE id=?", ",".join(req.units), req.sessions, req.note.strip(), time.time(), link)
         _log(req.therapist, link, "plan")
         return {"ok": True}
-
-    class Private(BaseModel):
-        therapist: str
-        label: str = Field("", max_length=60)
-        private: str = Field("", max_length=1000)
 
     @api.post("/therapist/people/{link}/notes")
     def notes(link: str, req: Private):

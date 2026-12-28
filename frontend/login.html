@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Tamil:wght@400;700&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<title>Log in: SpeechHab</title>
+</head>
+<body>
+<main class="page narrow">
+  <header class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">SpeechHab</a></header>
+  <h1>Log in</h1>
+  <p class="lead">Welcome back. Your results are where you left them.</p>
+  <!-- post, so that a password can never end up in an address -->
+  <form id="form" method="post" data-do="login" novalidate>
+    <label class="field" for="email">Email</label>
+    <input type="email" id="email" name="email" autocomplete="username" maxlength="200" required>
+    <label class="field" for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" maxlength="200" required>
+    <label class="switch"><input type="checkbox" id="show"><span>Show the password</span></label>
+    <p class="lead form-status" id="status" role="alert"></p>
+    <p class="actions"><button class="btn primary big" type="submit">Log in</button></p>
+  </form>
+  <p>New here? <a href="/signup" data-keep>Sign up</a>, or <a href="/app" data-guest>practise without an account</a>.</p>
+</main>
+<noscript>SpeechHab needs JavaScript.</noscript>
+<script type="module" src="/js/account.js"></script>
+</body>
+</html>

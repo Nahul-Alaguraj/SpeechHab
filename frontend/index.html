@@ -16,14 +16,14 @@
 <link rel="stylesheet" href="/landing.css">
 </head>
 <body class="landing">
-<header class="wrap bar"><span class="brand"><img src="/icon.svg" alt="" width="36" height="36">SpeechHab</span><a class="btn link" href="/app">Open the app</a></header>
+<header class="wrap bar"><span class="brand"><img src="/icon.svg" alt="" width="36" height="36">SpeechHab</span><nav class="right" aria-label="Account"><a class="btn link" href="/login" data-new>Log in</a><a class="btn secondary" href="/signup" data-new>Sign up</a><a class="btn secondary" href="/app" data-open hidden>Open the app</a></nav></header>
 <main>
   <section class="wrap hero-row">
     <div>
       <h1>Say a word. See which sound was clear.</h1>
       <p class="lead">Short speech practice at home, in Hindi, Tamil and English. It is for people building their speech back up, and for the families who practise with them.</p>
-      <p class="actions"><a class="btn primary big" href="/app">Try it now</a><a class="btn big" href="/app?sample">See sample progress</a></p>
-      <p class="small">No sign-up. Works in your phone's browser.</p>
+      <p class="actions"><a class="btn primary big" href="/app">Try it now</a><a class="btn big" href="/signup" data-new>Sign up free</a></p>
+      <p class="small">You can try it without an account. Sign up to keep your results on any device. <a href="/app?sample">See sample progress</a></p>
     </div>
     <figure class="demo" aria-label="Example: the word phal, fruit. The first sound, ph, was different. The second sound, l, was clear.">
       <p lang="hi" class="demo-word" aria-hidden="true">फल</p>
@@ -88,7 +88,7 @@
   <section class="wrap">
     <h2>For speech therapists</h2>
     <p class="lead">See what someone practised between sessions, and set the sounds for the week. They give you a code, and you see nothing until they say yes.</p>
-    <p class="actions"><a class="btn" href="/therapist?demo">Open the therapist demo</a></p>
+    <p class="actions"><a class="btn" href="/therapist?demo">Open the therapist demo</a><a class="btn link" href="/login?next=/therapist">Therapist log in</a></p>
   </section>
 
   <section class="band"><div class="wrap two-col">
@@ -102,8 +102,9 @@
       <p><a href="/privacy.html">Read the privacy page</a></p></div>
   </div></section>
 
-  <section class="wrap last"><h2>Start with one word</h2><p class="actions"><a class="btn primary big" href="/app">Try it now</a></p></section>
+  <section class="wrap last"><h2>Start with one word</h2><p class="actions"><a class="btn primary big" href="/app">Try it now</a><a class="btn big" href="/signup" data-new>Sign up free</a></p></section>
 </main>
 <footer class="wrap small"><p>Made for the Sarvam Year-End Hackathon. <a href="https://github.com/Nahul-Alaguraj/SpeechHab">See the code on GitHub</a></p></footer>
+<script type="module" src="/js/landing.js"></script>
 </body>
 </html>

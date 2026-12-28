@@ -13,10 +13,10 @@ import time
 from fastapi import HTTPException, Request
 
 from . import sarvam_client as sarvam
-from .storage import day_of, db
+from .storage import day_of, db, lock
 
 DEFAULTS = {"attempt": (150, 1500), "tts": (150, 1500), "report": (8, 150), "sentences": (10, 150), "voice": (3, 20),
-            "link": (40, 1000)}
+            "link": (40, 1000), "login": (40, 5000), "signup": (10, 500)}
 LIMIT_MESSAGE = ("Today's free practice limit is reached. You can keep exploring in demo mode, "
                  "where voices and attempts are simulated. Your saved results are safe.")
 
@@ -39,7 +39,7 @@ def _address(request: Request) -> str:
 
 def _who(con, request: Request, day: str) -> str:
     """A code that changes daily, so addresses are never stored."""
-    con.execute("INSERT OR IGNORE INTO meta VALUES ('salt', ?)", (secrets.token_hex(16),))
+    con.execute("INSERT INTO meta VALUES ('salt', ?) ON CONFLICT DO NOTHING", (secrets.token_hex(16),))
     salt = con.execute("SELECT value FROM meta WHERE key='salt'").fetchone()[0]
     return hashlib.sha256(f"{salt}|{day}|{_address(request)}".encode()).hexdigest()[:24]
 
@@ -67,13 +67,13 @@ def count(kind: str, request: Request) -> None:
     with db() as con:
         who = _who(con, request, day)
         con.commit()
-        con.execute("BEGIN IMMEDIATE")  # check and count together, so parallel requests cannot slip past
+        lock(con)  # check and count together, so parallel requests cannot slip past
         if _used(con, day, who, kind) >= each or _used(con, day, "ALL", kind) >= total:
             con.rollback()
             # Only a cap on attempts changes the whole app. Without a new summary or voice, practice still works.
             raise HTTPException(429, {"code": "demo", "message": LIMIT_MESSAGE} if kind == "attempt"
                                 else {"code": "limit", "message": OTHER_LIMIT})
         for name in (who, "ALL"):
-            con.execute("INSERT INTO usage VALUES (?,?,?,1) ON CONFLICT(day, who, kind) DO UPDATE SET n = n + 1",
+            con.execute("INSERT INTO usage VALUES (?,?,?,1) ON CONFLICT(day, who, kind) DO UPDATE SET n = usage.n + 1",
                         (day, name, kind))
         con.execute("DELETE FROM usage WHERE day < ?", (day_of(time.time() - 3 * 86400),))
