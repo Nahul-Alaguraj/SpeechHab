@@ -12,6 +12,10 @@ Say a word. See which letter was off, and how to fix it.
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0B7A72)
 ![Powered by Sarvam AI](https://img.shields.io/badge/powered%20by-Sarvam%20AI-0B7A72)
 
+### [▶ Watch the demo (8 minutes)](https://youtu.be/SvsUrNHXsqE)
+
+<a href="https://youtu.be/SvsUrNHXsqE"><img src="https://img.youtube.com/vi/SvsUrNHXsqE/maxresdefault.jpg" alt="Watch the SpeechHab demo video on YouTube" width="560"></a>
+
 </div>
 
 | Follow your path | Say a word | See what was off | Know your sounds | Watch it change |
