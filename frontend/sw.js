@@ -1,5 +1,5 @@
 // Keeps the app and its checked word recordings for weak connections. Personal results are never cached.
-const CACHE = "speechhab-5";
+const CACHE = "speechhab-6";
 // Saved on the first visit, so losing the connection shows our own message and not a browser error.
 const SHELL = ["/app", "/styles.css", "/icon.svg", "/js/main.js", "/js/core.js", "/js/audio.js", "/js/game.js", "/js/extras.js", "/js/games.js", "/js/people.js", "/js/results.js"];
 
@@ -26,6 +26,9 @@ self.addEventListener("fetch", (e) => {
     })));
   } else {
     // Network first, so a new version of the app always wins when there is a connection.
-    e.respondWith(fetch(e.request).then(keep).catch(async () => (await caches.match(e.request)) || Response.error()));
+    // While the host is asleep it answers 502 to 504: open the kept copy, and the app waits for the server itself.
+    const kept = () => caches.match(e.request);
+    e.respondWith(fetch(e.request).then(async (r) => (r.status >= 502 && r.status <= 504 && (await kept())) || keep(r))
+      .catch(async () => (await kept()) || Response.error()));
   }
 });

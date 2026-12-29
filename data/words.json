@@ -124,7 +124,6 @@
     "ta-IN": {
       "label": "Tamil",
       "native": "தமிழ்",
-      "early": true,
       "native_checked": false,
       "ui": {
         "listen": "கேளுங்கள்",
@@ -211,7 +210,6 @@
     "te-IN": {
       "label": "Telugu",
       "native": "తెలుగు",
-      "early": true,
       "native_checked": false,
       "script": {"name": "TELUGU", "consonants": "క=k ఖ=kʰ గ=g ఘ=gʰ ఙ=ŋ చ=tʃ ఛ=tʃʰ జ=dʒ ఝ=dʒʰ ఞ=ɲ ట=ʈ ఠ=ʈʰ డ=ɖ ఢ=ɖʰ ణ=ɳ త=t̪ థ=t̪ʰ ద=d̪ ధ=d̪ʰ న=n̪ ప=p ఫ=pʰ బ=b భ=bʰ మ=m య=j ర=r ల=l వ=ʋ శ=ʃ ష=ʃ స=s హ=ɦ ళ=ɭ ఱ=r", "vowels": "అ=a ఆ=aː ఇ=i ఈ=iː ఉ=u ఊ=uː ఋ=ri ఎ=e ఏ=eː ఐ=ai ఒ=o ఓ=oː ఔ=au", "signs": "ా=aː ి=i ీ=iː ు=u ూ=uː ృ=ri ె=e ే=eː ై=ai ొ=o ో=oː ౌ=au", "virama": "్", "marks": "ం=ⁿ", "respell": {"ళ్ల": "ళ్ళ"}},
       "ui": {
@@ -284,7 +282,6 @@
     "kn-IN": {
       "label": "Kannada",
       "native": "ಕನ್ನಡ",
-      "early": true,
       "native_checked": false,
       "script": {"name": "KANNADA", "consonants": "ಕ=k ಖ=kʰ ಗ=g ಘ=gʰ ಙ=ŋ ಚ=tʃ ಛ=tʃʰ ಜ=dʒ ಝ=dʒʰ ಞ=ɲ ಟ=ʈ ಠ=ʈʰ ಡ=ɖ ಢ=ɖʰ ಣ=ɳ ತ=t̪ ಥ=t̪ʰ ದ=d̪ ಧ=d̪ʰ ನ=n̪ ಪ=p ಫ=pʰ ಬ=b ಭ=bʰ ಮ=m ಯ=j ರ=r ಲ=l ವ=ʋ ಶ=ʃ ಷ=ʃ ಸ=s ಹ=ɦ ಳ=ɭ", "vowels": "ಅ=a ಆ=aː ಇ=i ಈ=iː ಉ=u ಊ=uː ಋ=ri ಎ=e ಏ=eː ಐ=ai ಒ=o ಓ=oː ಔ=au", "signs": "ಾ=aː ಿ=i ೀ=iː ು=u ೂ=uː ೃ=ri ೆ=e ೇ=eː ೈ=ai ೊ=o ೋ=oː ೌ=au", "virama": "್", "marks": "ಂ=ⁿ"},
       "ui": {
@@ -371,7 +368,6 @@
     "ml-IN": {
       "label": "Malayalam",
       "native": "മലയാളം",
-      "early": true,
       "native_checked": false,
       "script": {"name": "MALAYALAM", "consonants": "ക=k ഖ=kʰ ഗ=g ഘ=gʰ ങ=ŋ ച=tʃ ഛ=tʃʰ ജ=dʒ ഝ=dʒʰ ഞ=ɲ ട=ʈ ഠ=ʈʰ ഡ=ɖ ഢ=ɖʰ ണ=ɳ ത=t̪ ഥ=t̪ʰ ദ=d̪ ധ=d̪ʰ ന=n̪ പ=p ഫ=pʰ ബ=b ഭ=bʰ മ=m യ=j ര=ɾ ല=l വ=ʋ ശ=ʃ ഷ=ʃ സ=s ഹ=ɦ ള=ɭ ഴ=ɻ റ=r", "vowels": "അ=a ആ=aː ഇ=i ഈ=iː ഉ=u ഊ=uː ഋ=ri എ=e ഏ=eː ഐ=ai ഒ=o ഓ=oː ഔ=au ൻ=n̪ ർ=ɾ ൽ=l ൾ=ɭ ൺ=ɳ", "signs": "ാ=aː ി=i ീ=iː ു=u ൂ=uː ൃ=ri െ=e േ=eː ൈ=ai ൊ=o ോ=oː ൗ=au ൌ=au", "virama": "്", "marks": "ം=m", "respell": {"ന്‍": "ൻ", "ര്‍": "ർ", "ല്‍": "ൽ", "ള്‍": "ൾ", "ണ്‍": "ൺ"}},
       "ui": {
@@ -451,7 +447,6 @@
     "mr-IN": {
       "label": "Marathi",
       "native": "मराठी",
-      "early": true,
       "native_checked": false,
       "script": "hi",
       "ui": {
@@ -541,7 +536,6 @@
     "en-IN": {
       "label": "English",
       "native": "English",
-      "early": true,
       "native_checked": false,
       "ui": {
         "listen": "Listen",

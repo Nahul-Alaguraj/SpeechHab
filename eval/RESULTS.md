@@ -117,7 +117,7 @@ all was flagged. After this check we dropped the words that were flagged every t
 | Tamil | 64% (85/132) |
 | English | 69% (85/123) |
 
-This is why the Tamil and English check-ins are labelled as early versions in the app.
+So expect more false alarms in the Tamil and English check-ins.
 
 ## Is the model voice right?
 

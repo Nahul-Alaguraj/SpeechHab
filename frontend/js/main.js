@@ -13,7 +13,7 @@ function applyLook() {
 }
 
 // ------------------------------------------------------------ first run
-const pickLanguage = (then) => choices("Language", state.cfg.languages.map((l) => ({ value: l.code, label: l.native, lang: l.code, tag: l.early && "beta" })), state.lang,
+const pickLanguage = (then) => choices("Language", state.cfg.languages.map((l) => ({ value: l.code, label: l.native, lang: l.code })), state.lang,
   (v) => { save("lang", v); save("familyVoice", ""); then(); });
 
 screen("welcome", () => step(1));

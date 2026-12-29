@@ -62,15 +62,15 @@ No API key? It still runs, in demo mode.
 
 ## Languages
 
-| Language | Stage | Words | Correct computer speech scored fully clear |
-|---|---|:---:|:---:|
-| Hindi | Full | 68 | 87% |
-| Marathi | Beta | 43 | 86% |
-| Kannada | Beta | 40 | 77% |
-| English | Beta | 41 | 69% |
-| Telugu | Beta | 28 | 66% |
-| Malayalam | Beta | 34 | 65% |
-| Tamil | Beta | 44 | 64% |
+| Language | Words | Correct computer speech scored fully clear |
+|---|:---:|:---:|
+| Hindi | 68 | 87% |
+| Marathi | 43 | 86% |
+| Kannada | 40 | 77% |
+| English | 41 | 69% |
+| Telugu | 28 | 66% |
+| Malayalam | 34 | 65% |
+| Tamil | 44 | 64% |
 
 Every language has the check-in, the sound map, the learning path and the games. A language is data, not code: its letter table, words and
 scripts live in [`data/words.json`](data/words.json). No word list has been reviewed by a native-speaking linguist yet.
@@ -243,7 +243,7 @@ We measured it, and we show the weak spots too. This is from 72 **computer-voice
 - **Cannot hear:** डाल / दाल, v / w, and Malayalam ല / ള, where it did little or no better than guessing. The app now says "not sure" instead. Leaving those out, it caught 53 of 54 wrong sounds and flagged 9 of 54 correct ones.
 - The version where both must agree has fewer false alarms, but misses many real mistakes and needs a 1.26 GB model. It is optional (`SPEECHHAB_SCORING=both`).
 - **Newer languages, measured separately:** in Telugu, Kannada, Malayalam and Marathi it caught 90% (86/96) of wrong sounds and flagged 17% (16/96) of correct ones, before Malayalam ല / ള was moved to "not sure".
-- **Strongest in Hindi and Marathi.** Every other language is marked beta in the app.
+- **Strongest in Hindi and Marathi.** The other languages mark more correct words as off.
 - It compares what a speech recogniser wrote, not the sound itself, so it can miss subtle errors.
 - The word lists have not been reviewed by a native-speaking linguist.
 
@@ -389,7 +389,8 @@ The last two use your key and spend a few credits. GitHub runs the tests on ever
 Things to know about the free plan:
 
 - **Render deletes free databases after 30 days.** Move to a paid plan before then to keep the data.
-- The app sleeps after 15 quiet minutes. The next visit then takes about a minute to load.
+- The app sleeps after 15 quiet minutes. The next visit can take about a minute, and may show a **502** page until the app is up. Phones that have opened it before show the app straight away, with a "waking up" message.
+- To keep it awake, ask a free uptime monitor to open `/health` every 5 to 10 minutes.
 
 **On any other host that runs containers,** use the [`Dockerfile`](Dockerfile). Set `SARVAM_API_KEY`, then either set `DATABASE_URL` or mount a disk at `/var/speechhab`. Serve it over `https`, or the microphone will not work.
 

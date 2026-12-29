@@ -115,7 +115,7 @@ def config(request: Request):
         "consent_text": CONSENT_TEXT,
         "account": auth.current(),
         "languages": [{"code": c, "label": v["label"], "native": v["native"], "ui": v["ui"],
-                       "early": v.get("early", False), "checkin": bool(v.get("checkin")), "pairs": any(p["tts_verified"] for p in v.get("pairs", []))}
+                       "checkin": bool(v.get("checkin")), "pairs": any(p["tts_verified"] for p in v.get("pairs", []))}
                       for c, v in CONTENT.items()],
     }
 

@@ -58,14 +58,38 @@ export class ApiError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
 
-export async function api(path, opts = {}) {
+// A free host sleeps when nobody is using it, and answers 502 until the app is up again.
+const asleep = (r) => r.status === 502 || r.status === 504;
+const WAKING = "The app is waking up. This can take a minute.";
+const WAKE_TRIES = 20, WAKE_WAIT = 4000;
+let waiting = 0, bannerBefore = "";
+
+async function untilAwake(ask) {
+  if (!waiting++) { bannerBefore = document.getElementById("banner")?.textContent || ""; showBanner(WAKING); }
   let r;
   try {
-    r = await fetch(path, { ...opts, headers: { ...opts.headers, ...(state.demo ? { "X-Demo": "1" } : {}) } });
+    for (let i = 0; i < WAKE_TRIES; i++) {
+      await new Promise((done) => setTimeout(done, WAKE_WAIT));
+      r = await ask();
+      if (!asleep(r)) break;
+    }
+  } finally {
+    if (!--waiting) showBanner(bannerBefore);
+  }
+  return r;
+}
+
+export async function api(path, opts = {}) {
+  let r;
+  const ask = () => fetch(path, { ...opts, headers: { ...opts.headers, ...(state.demo ? { "X-Demo": "1" } : {}) } });
+  try {
+    r = await ask();
+    if (asleep(r) && !opts.method) r = await untilAwake(ask); // only reading is repeated, so nothing is ever saved twice
   } catch (_) {
     throw new ApiError("You seem to be offline. Please check the connection and try again.", "offline");
   }
   if (r.ok) return r;
+  if (asleep(r)) throw new ApiError("The app is waking up. Please try again in a minute.", "retry");
   let detail = null;
   try { detail = (await r.json()).detail; } catch (_) { /* no message in the reply */ }
   const message = (detail && detail.message) || (typeof detail === "string" ? detail : "Something went wrong. Please try again.");
@@ -92,6 +116,7 @@ export function enterDemo(message) {
 }
 export function showBanner(text) {
   const b = document.getElementById("banner");
+  if (!b) return;
   b.hidden = !text;
   b.textContent = text || "";
 }
@@ -160,7 +185,7 @@ export const native = (spec, text, lang = state.lang) => h(spec, { lang: lang.sp
 export function choices(label, items, selected, onPick) {
   return h("div.chips", { role: "group", "aria-label": label }, items.map((it) =>
     h("button.chip", { type: "button", "aria-pressed": String(it.value === selected), onclick: () => onPick(it.value) },
-      it.value === selected && icon("check"), it.lang ? native("span", it.label, it.lang) : it.label, it.tag && h("small", {}, ` ${it.tag}`))));
+      it.value === selected && icon("check"), it.lang ? native("span", it.label, it.lang) : it.label)));
 }
 
 /** Bottom sheet. Escape or the close button always works. Returns {close}. */

@@ -29,7 +29,7 @@ def test_checkin_words_exist_and_have_followups(lang):
     cfg = CONTENT[lang]
     for wid in cfg["checkin"]:
         same = [w for w in cfg["words"] if w["focus"] == WORDS[wid]["focus"] and usable_word(w)]
-        assert WORDS[wid] in same and len(same) >= (2 if cfg.get("early") else 3), wid
+        assert WORDS[wid] in same and len(same) >= (3 if lang == "hi-IN" else 2), wid
 
 
 @pytest.mark.parametrize("lang", LANGS)
