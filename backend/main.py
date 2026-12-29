@@ -10,6 +10,7 @@ import os
 import shutil
 import time
 from pathlib import Path
+from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -118,6 +119,25 @@ def config(request: Request):
                        "checkin": bool(v.get("checkin")), "pairs": any(p["tts_verified"] for p in v.get("pairs", []))}
                       for c, v in CONTENT.items()],
     }
+
+
+class Setup(BaseModel):
+    user: User
+    langs: list[str] = Field(min_length=1, max_length=len(CONTENT))
+    minutes: Literal[3, 5, 10]
+
+
+@app.post("/api/setup")
+def setup(req: Setup):
+    """What an account practises and for how long, so it is the same on every device. Without an account the browser keeps it."""
+    if not auth.is_account(req.user):
+        raise HTTPException(400, "Please log in first.")
+    langs = list(dict.fromkeys(req.langs))
+    for lang in langs:
+        language(lang)
+    with db() as con:
+        storage.put(con, "prefs", "user", user=req.user, langs=",".join(langs), minutes=req.minutes)
+    return {"ok": True}
 
 
 @app.get("/api/words")

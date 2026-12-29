@@ -91,7 +91,9 @@ def current() -> dict | None:
         return None
     with db() as con:
         last = con.execute("SELECT lang FROM attempts WHERE user=? ORDER BY ts DESC LIMIT 1", (ACCOUNT + account["id"],)).fetchone()
-    return {"email": account["email"], "name": account["name"], "lang": last["lang"] if last else None}
+        chosen = con.execute("SELECT langs, minutes FROM prefs WHERE user=?", (ACCOUNT + account["id"],)).fetchone()
+    return {"email": account["email"], "name": account["name"], "lang": last["lang"] if last else None,
+            "setup": {"langs": chosen["langs"].split(","), "minutes": chosen["minutes"]} if chosen else None}
 
 
 # ------------------------------------------------------------------ passwords

@@ -22,6 +22,7 @@ export const state = {
   user: deviceUser(),
   account: null,      // {name, email} when signed in
   lang: store.get("lang", "hi-IN"),
+  langs: store.get("langs", "").split(",").filter(Boolean), // the languages this person chose, in that order
   minutes: Number(store.get("minutes", 3)),
   guide: store.get("voice", "0") === "1",
   size: store.get("size", "M"),
@@ -29,7 +30,7 @@ export const state = {
   familyVoice: store.get("familyVoice", ""),
 };
 
-const KEYS = { lang: "lang", minutes: "minutes", guide: "voice", size: "size", contrast: "contrast", familyVoice: "familyVoice" };
+const KEYS = { lang: "lang", langs: "langs", minutes: "minutes", guide: "voice", size: "size", contrast: "contrast", familyVoice: "familyVoice" };
 export function save(key, value) {
   state[key] = value;
   store.set(KEYS[key], typeof value === "boolean" ? (value ? "1" : "0") : value);
@@ -44,6 +45,11 @@ export function forgetDevice() {
 export function useAccount(account) {
   state.account = account;
   state.user = account ? "me" : deviceUser();
+  const chosen = account && account.setup;
+  if (!chosen) return;
+  save("langs", chosen.langs);
+  save("minutes", chosen.minutes);
+  if (!chosen.langs.includes(state.lang)) save("lang", chosen.langs.includes(account.lang) ? account.lang : chosen.langs[0]);
 }
 
 export const langCfg = () => state.cfg.languages.find((l) => l.code === state.lang);

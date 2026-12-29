@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS care (
     label TEXT, private TEXT, units TEXT, sessions INTEGER, note TEXT, planned REAL);
 CREATE TABLE IF NOT EXISTS care_log (therapist TEXT, link TEXT, action TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, password TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS prefs (user TEXT PRIMARY KEY, langs TEXT, minutes INTEGER);
 CREATE TABLE IF NOT EXISTS logins (id TEXT PRIMARY KEY, account TEXT, expires REAL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
@@ -148,7 +149,7 @@ def load_attempts(user: str, lang: str, mock: bool) -> list[dict]:
     return [{**dict(r), "sounds": json.loads(r["sounds"]), "session": r["session"] or day_of(r["ts"])} for r in rows]
 
 
-PERSONAL = ("attempts", "summaries", "checkins", "picks", "lines", "lessons", "feels", "voices")
+PERSONAL = ("attempts", "summaries", "checkins", "picks", "lines", "lessons", "feels", "voices", "prefs")
 ONE_PER_SESSION = ("lessons", "feels")
 
 

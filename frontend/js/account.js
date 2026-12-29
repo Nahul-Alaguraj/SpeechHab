@@ -29,6 +29,7 @@ function problem() {
 async function settle() {
   const { account } = await getJSON("/api/config");
   if (account && account.lang) { save("lang", account.lang); setOnboarded(); }
+  if (account && account.setup) setOnboarded();
 }
 
 form.onsubmit = async (e) => {

@@ -14,25 +14,76 @@ function applyLook() {
 
 // ------------------------------------------------------------ first run
 const pickLanguage = (then) => choices("Language", state.cfg.languages.map((l) => ({ value: l.code, label: l.native, lang: l.code })), state.lang,
-  (v) => { save("lang", v); save("familyVoice", ""); then(); });
+  (v) => { startWith(v); if (!state.langs.includes(v)) save("langs", [...state.langs, v]); keepSetup(); then(); });
+function startWith(lang) {
+  if (lang !== state.lang) save("familyVoice", ""); // a family voice belongs to one language
+  save("lang", lang);
+}
+/** Signed in, the choices are kept with the account, so they are the same on every device. */
+const keepSetup = guarded(async () => {
+  if (!state.account) return;
+  const setup = { langs: state.langs, minutes: state.minutes };
+  await sendJSON("/api/setup", { user: state.user, ...setup });
+  state.account.setup = setup;
+});
+const pickGoal = (then) => choices("Daily goal", [3, 5, 10].map((m) => ({ value: m, label: `${m} min` })), state.minutes, then);
 
-screen("welcome", () => step(1));
-function step(n) {
-  const dots = h("p.step", {}, `Step ${n} of 3`);
+/** Language buttons where more than one can be on. `picked` keeps the order they were tapped in. */
+function pickLanguages(picked, onChange) {
+  return h("div.chips", { role: "group", "aria-label": "Languages" }, state.cfg.languages.map((l) => {
+    const chip = h("button.chip", { type: "button" });
+    const draw = () => {
+      const on = picked.includes(l.code);
+      chip.setAttribute("aria-pressed", String(on));
+      chip.replaceChildren(...[on && icon("check"), native("span", l.native, l.code), l.label !== l.native && h("small", {}, l.label)].filter(Boolean));
+    };
+    chip.onclick = () => { if (picked.includes(l.code)) picked.splice(picked.indexOf(l.code), 1); else picked.push(l.code); draw(); onChange(); };
+    draw();
+    return chip;
+  }));
+}
+function reminderPart() {
+  const at = h("input", { type: "time", id: "remind-at", value: "18:00" });
+  return [h("p.small", {}, "Adds a gentle daily reminder to your phone's own calendar. We send no notifications."),
+    h("label.field", { for: "remind-at" }, "Time"), at, button("ghost", null, "Add to my calendar", () => reminder(at.value))];
+}
+
+/** Everyone chooses languages and time. Only people who are new also see the microphone and check-in steps. */
+screen("welcome", () => {
+  const { account } = state;
+  const known = account ? account.setup || account.lang : onboarded();
+  const before = account ? (account.setup ? account.setup.langs : account.lang ? [account.lang] : []) : known ? (state.langs.length ? state.langs : [state.lang]) : [];
+  step(1, { known: Boolean(known), picked: [...before] });
+});
+function step(n, who) {
+  const dots = h("p.step", {}, `Step ${n} of ${who.known ? 2 : 4}`);
   const finish = (next) => { setOnboarded(); go(next, undefined, true); };
+  const missing = h("p.lead.form-status", { role: "alert" });
+  const languagesDone = () => {
+    if (!who.picked.length) { missing.textContent = "Please choose at least one language."; return; }
+    save("langs", who.picked);
+    if (!who.known || !who.picked.includes(state.lang)) startWith(who.picked[0]);
+    step(2, who);
+  };
+  const timeDone = async () => { await keepSetup(); if (who.known) finish("home"); else step(3, who); };
   const pages = {
-    1: [h("h1", {}, "Which language do you want to practise?"), pickLanguage(() => step(1)), button("primary", "next", "Continue", () => step(2)),
+    1: [h("h1", {}, "Which languages do you want to practise?"), h("p.lead", {}, "Choose one or more. You can change this later in Settings."),
+      pickLanguages(who.picked, () => { missing.textContent = ""; }), missing, button("primary", "next", "Continue", languagesDone),
       !state.account && h("p", {}, "Been here before? ", h("a", { href: "/login" }, "Log in"))],
-    2: [h("h1", {}, "Your voice stays private"), h("div.tick", {}, icon("mic")),
+    2: [h("h1", {}, "How long do you want to practise each day?"), h("p.lead", {}, "Short is fine. Rest days are fine too."),
+      pickGoal((m) => { save("minutes", m); step(2, who); }),
+      h("h2", {}, "Would you like a daily reminder?"), h("p.note", {}, "You can skip this."), reminderPart(),
+      button("primary", who.known ? "check" : "next", who.known ? "Save" : "Continue", timeDone), button("link", "back", "Back", () => step(1, who))],
+    3: [h("h1", {}, "Your voice stays private"), h("div.tick", {}, icon("mic")),
       h("p.lead", {}, "We need the microphone to hear you say a word. Your recording goes to Sarvam, a speech service, to be turned into text."),
       h("p.lead", {}, "We do not keep the recording. We only keep which sounds were clear."),
-      button("primary", "next", "Continue", () => step(3)), button("link", "back", "Back", () => step(1))],
-    3: [h("h1", {}, "Start with a short check-in"), h("p.lead", {}, "You say about 10 to 20 words. It takes about 5 minutes. Then we choose words for you."),
+      button("primary", "next", "Continue", () => step(4, who)), button("link", "back", "Back", () => step(2, who))],
+    4: [h("h1", {}, "Start with a short check-in"), h("p.lead", {}, "You say about 10 to 20 words. It takes about 5 minutes. Then we choose words for you."),
       h("p.lead", {}, "You can rest or skip at any time. This is practice, not a medical test."),
       button("primary", null, "Start check-in", () => finish("checkin")), button("link", null, "Not now", () => finish("home"))],
   };
   show([h("header.bar", {}, dots, h("span"), helpButton(speak)), h("div.onboard", {}, pages[n])],
-    "Three short steps before you begin. Nothing here is a test.");
+    "Choose your languages and how long you want to practise. Nothing here is a test.");
 }
 
 // ------------------------------------------------------------ Today
@@ -78,6 +129,8 @@ screen("home", async () => {
       h("span.right", {}, helpButton(guide), h("button.link", { type: "button", onclick: settings }, icon("settings"), "Settings"))),
     h("div.greet", {}, mascot("hello"), h("div", {}, h("h1", {}, hello),
       h("p.lead", {}, checkin ? (open ? "Your check-in is waiting where you stopped." : "Let us find out which sounds to practise.") : p.focus.length ? `Today: ${p.focus.join(", ")}.` : "Today: a relaxed mix."))),
+    state.langs.length > 1 && choices("Practise in", state.cfg.languages.filter((l) => state.langs.includes(l.code)).map((l) => ({ value: l.code, label: l.native, lang: l.code })), state.lang,
+      (v) => { startWith(v); go("home", undefined, true); }),
     p.requests.map((r) => request(r, () => go("home", undefined, true))),
     p.plan && h("section.block.card", {}, h("h2", {}, `From ${p.plan.name}`), p.plan.note && h("p.lead", {}, p.plan.note),
       h("p.note", {}, `Aim for ${p.plan.sessions} short sessions this week, if you can.`),
@@ -100,17 +153,15 @@ screen("home", async () => {
 // ------------------------------------------------------------ settings
 function settings() {
   const body = h("div");
-  const remindAt = h("input", { type: "time", id: "remind-at", value: "18:00" });
   const set = (key) => (v) => { save(key, v); applyLook(); draw(); };
   const toggle = (label, sub, key) => h("label.switch", {}, h("input", { type: "checkbox", checked: state[key], onchange: (e) => { save(key, e.target.checked); applyLook(); } }),
     h("span", {}, label, h("small", {}, sub)));
   const draw = () => body.replaceChildren(...[
-    h("h3", {}, "Language"), pickLanguage(draw),
-    h("h3", {}, "Daily goal"), choices("Daily goal", [3, 5, 10].map((m) => ({ value: m, label: `${m} min` })), state.minutes, set("minutes")),
+    h("h3", {}, "Language"), pickLanguage(draw), button("ghost", null, "Choose my languages again", () => go("welcome")),
+    h("h3", {}, "Daily goal"), pickGoal((m) => { set("minutes")(m); keepSetup(); }),
     h("h3", {}, "Text size"), choices("Text size", [["S", "Small"], ["M", "Medium"], ["L", "Large"]].map(([value, label]) => ({ value, label })), state.size, set("size")),
     toggle("Voice guide", "Prompts are also spoken aloud", "guide"), toggle("High contrast", "Darker text and stronger lines", "contrast"),
-    h("h3", {}, "Daily reminder"), h("p.small", {}, "Adds a gentle daily reminder to your phone's own calendar. We send no notifications."),
-    h("label.field", { for: "remind-at" }, "Time"), remindAt, button("ghost", null, "Add to my calendar", () => reminder(remindAt.value)),
+    h("h3", {}, "Daily reminder"), reminderPart(),
     installPrompt ? button("ghost", "down", "Install the app", async () => { installPrompt.prompt(); installPrompt = null; draw(); })
       : h("p.small", {}, "To keep SpeechHab on your home screen, open your browser's menu and choose Add to Home Screen."),
     accountPart(),
@@ -226,7 +277,7 @@ async function start() {
     state.sample = true;
     history.replaceState(null, "", "/app");
     await go("progress", undefined, true);
-  } else await go(onboarded() ? "home" : "welcome", undefined, true);
+  } else await go((state.account ? state.account.setup : onboarded()) ? "home" : "welcome", undefined, true);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 start().catch((e) => show([h("h1", {}, "We could not start"), h("p.lead", {}, e.message), button("primary", "again", "Try again", () => location.reload())], ""));

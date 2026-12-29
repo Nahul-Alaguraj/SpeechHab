@@ -43,6 +43,7 @@ No API key? It still runs, in demo mode.
 | | |
 |---|---|
 | **Check-in** | A few words find which sounds to work on. A sound that was off gets two more words, to be sure. |
+| **Setup** | Choose one or more languages, a daily goal and a reminder. With an account, your languages and goal are the same on every device. |
 | **Your path** | A ladder of short lessons for each sound pattern, weakest first. A lesson opens when the last one is finished, not passed, and you can skip ahead. |
 | **Say It** | Every letter is lined up with its sound. The one that was off is pointed out, with one tip. |
 | **Sound map** | Your results on the traditional consonant chart, with the number of tries on every letter. |
@@ -398,7 +399,7 @@ Things to know about the free plan:
 
 - **Your practice recordings are not saved.** They go to Sarvam to be turned into text, and we keep only which sounds were clear.
 - **An account is optional.** Without one, results are stored under a random code for your device, and clearing the browser loses it.
-- **With an account,** we keep your email, your name if you gave it, and a salted scrypt hash of your password. The login is an HttpOnly cookie that lasts 30 days, and logging out ends it on the server.
+- **With an account,** we keep your email, your name if you gave it, the languages and daily goal you chose, and a salted scrypt hash of your password. The login is an HttpOnly cookie that lasts 30 days, and logging out ends it on the server.
 - **Family voices need consent.** Sarvam stores the voice, and you can delete it at any time.
 - **Delete everything** in Settings, in one step.
 - **You decide who sees your results.** Share links are read-only, stop after 30 days, and can be turned off. Therapists need your yes, and you can end their access.

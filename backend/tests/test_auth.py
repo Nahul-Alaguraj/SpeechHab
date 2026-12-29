@@ -29,12 +29,28 @@ def test_sign_up_brings_this_devices_practice_along(client):  # noqa: F811
     attempt(client, main.WORDS["hi-phal"], "right", user=DEVICE)
     assert client.get("/api/config").json()["account"] is None
     assert sign_up(client, device=DEVICE).status_code == 200
-    assert client.get("/api/config").json()["account"] == {"email": ME["email"], "name": "Asha", "lang": "hi-IN"}
+    assert client.get("/api/config").json()["account"] == {"email": ME["email"], "name": "Asha", "lang": "hi-IN", "setup": None}
     assert tries(client) == 1 and tries(client, DEVICE) == 0
     attempt(client, main.WORDS["hi-phal"], "right", user="me")
     phone = TestClient(main.app)
     assert phone.post("/api/auth/login", json={**ME, "email": " Asha@Example.com "}).status_code == 200
     assert tries(phone) == 2
+
+
+def test_languages_and_daily_goal_follow_the_account(client):  # noqa: F811
+    sign_up(client)
+    for langs, minutes in ((["te-IN", "hi-IN", "te-IN"], 10), (["mr-IN"], 5)):
+        assert client.post("/api/setup", json={"user": "me", "langs": langs, "minutes": minutes}).status_code == 200
+        phone = TestClient(main.app)
+        phone.post("/api/auth/login", json=ME)
+        assert phone.get("/api/config").json()["account"]["setup"] == {"langs": list(dict.fromkeys(langs)), "minutes": minutes}
+
+
+@pytest.mark.parametrize("change", [{"langs": []}, {"langs": ["xx-IN"]}, {"minutes": 7}, {"user": DEVICE}])
+def test_bad_setup_is_refused(client, change):  # noqa: F811
+    sign_up(client)
+    assert client.post("/api/setup", json={"user": "me", "langs": ["hi-IN"], "minutes": 3, **change}).status_code in (400, 404, 422)
+    assert client.get("/api/config").json()["account"]["setup"] is None
 
 
 def test_without_the_box_ticked_device_practice_stays_on_the_device(client):  # noqa: F811
@@ -142,9 +158,10 @@ def test_guessing_passwords_is_limited(client, monkeypatch):  # noqa: F811
 def test_deleting_everything_removes_the_account(client):  # noqa: F811
     sign_up(client)
     attempt(client, main.WORDS["hi-phal"], "right", user="me")
+    client.post("/api/setup", json={"user": "me", "langs": ["hi-IN"], "minutes": 3})
     assert client.delete("/api/my-data", params={"user": "me"}).status_code == 200
     with storage.db() as con:
-        for table in ("accounts", "logins", "attempts"):
+        for table in ("accounts", "logins", "attempts", "prefs"):
             assert con.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()[0] == 0, table
     assert TestClient(main.app).post("/api/auth/login", json=ME).status_code == 401
 
